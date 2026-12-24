@@ -1,6 +1,6 @@
 # Состояние на 24.12.2026, версия 5
 
-> Выпуск: `dist/index.html` + папка `dist/a/`. Версия 4 целиком: `~/tools3d/backup/index_v4.html`. Нигде не опубликовано.
+> Выпуск: `dist/index.html` + папка `dist/a/`. Версия 4 целиком: `~/tools3d/backup/index_v4.html`. Код: https://github.com/illysha201310-ship-it/ninth-wave-surf (закрытый). Для игроков нигде не опубликовано.
 > Сборка: `OUT=index.html ESBUILD=<путь к esbuild.exe> node build.mjs`, пробная: `OUT=_dev2.html`. Файлы `dist/_*` рабочие, при публикации их не выкладывать.
 Обновлять после каждого крупного изменения. Писать только то, что работает и проверено.
 
