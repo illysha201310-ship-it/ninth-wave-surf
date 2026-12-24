@@ -1,0 +1,17 @@
+{
+  "name": "Девятый вал",
+  "version": "5",
+  "updated": "2026-12-24",
+  "engine": "three.js r188 (vendor/), WebGL2",
+  "entry": "src/main.js",
+  "build": "node build.mjs",
+  "buildDraft": "OUT=_dev.html node build.mjs",
+  "output": "dist/index.html",
+  "devServer": { "name": "surf", "port": 8810 },
+  "saveKey": "devyaty-val-2",
+  "heroes": { "lio": "elastic", "nita": "thread", "shen": "mantis", "peng": "ice", "capy": null, "otter": null },
+  "backups": ["_v1", "_v2", "_v3"],
+  "published": false,
+  "paidServices": [],
+  "memoryFiles": ["PROJECT_CONTEXT.md", "PROJECT_STATE.md", "CODE_MAP.md", "ARCHITECTURE_DECISIONS.md", "TECH_DEBT.md"]
+}
