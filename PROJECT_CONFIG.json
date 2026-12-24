@@ -11,7 +11,7 @@
   "saveKey": "devyaty-val-2",
   "heroes": { "lio": "elastic", "nita": "thread", "shen": "mantis", "peng": "ice", "capy": null, "otter": null },
   "backups": ["_v1", "_v2", "_v3"],
-  "published": false,
+  "published": "https://illysha201310-ship-it.github.io/ninth-wave-surf/",
   "paidServices": [],
   "memoryFiles": ["PROJECT_CONTEXT.md", "PROJECT_STATE.md", "CODE_MAP.md", "ARCHITECTURE_DECISIONS.md", "TECH_DEBT.md"]
 }
