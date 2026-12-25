@@ -20,7 +20,7 @@ export function model(k) { // {имя узла: mesh}
   })();
 }
 export async function image(k) { // картинка для земли: a/имя.js с jpg внутри
-  await again(() => script(k)); const b = new Blob([bytes(window.__A[k])], { type: 'image/jpeg' }); delete window.__A[k]; return createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  await again(() => script(k)); const d = bytes(window.__A[k]), b = new Blob([d], { type: d[0] === 0x52 ? 'image/webp' : 'image/jpeg' }); delete window.__A[k]; return createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
 }
 
 const NEED = ['uTop', 'uHor', 'uSunC', 'uSunD', 'uDeep', 'uMid', 'uNight', 'uStorm', 'uFlash', 'uFog', 'uUnder', 'uDk', 'uFr', 'uDA', 'uDB', 'uN', 'uT', 'uPl'];

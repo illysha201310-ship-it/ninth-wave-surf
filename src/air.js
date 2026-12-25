@@ -1,7 +1,7 @@
 // Воздушные потоки (AirCurrents). Воздух держит того, кто оторвался от воды: над гребнем с ветром, над паром, над горячей водой, в смерче.
 // Это тот же воздух для всех. Держишь Q в потоке: паришь и сам выбираешь, на какой вал сесть.
 import * as THREE from '../vendor/three.module.js';
-import { bend, VF, VL, col } from './wave.js';
+import { bend, VF, VL, col, inBand } from './wave.js';
 import { waveOf, CZ } from './arena.js';
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), damp = (a, b, l, dt) => a + (b - a) * (1 - Math.exp(-l * dt)), R0 = Math.random, PI = Math.PI, TAU = PI * 2, MIST = new THREE.Vector3(1.1, 1.1, 1.08);
 export class Air {
@@ -11,9 +11,9 @@ export class Air {
   at(x, y, z, o = this.o) {
     const R = this.race; o.up = o.ax = 0; o.by = ''; let best = 0; const put = (u, by) => { o.up += u; if (u > best) { best = u; o.by = by; } };
     for (const w of R.waves) {
-      const c = col(w, x, this.c9 ||= {}), d = z - (w.Z + c.b); if (d < -34 || d > 34) continue; const hi = 1 - clamp((y - c.H - 7) / 14, 0, 1); if (hi <= 0) continue;
+      const c = col(w, x, this.c9 ||= {}), d = z - (w.Z + c.b); if (d < -40 || d > 40) continue; const hi = 1 - clamp((y - c.H - 7) / 14, 0, 1); if (hi <= 0) continue;
       const L = waveOf(w, x); if (L && L.K.wind) { const k = clamp((x - L.a) / 25, 0, 1) * clamp((L.b - x) / 25, 0, 1); put(8 * k * hi * Math.exp(-((d / 13) ** 2)), 'wind'); o.ax += 3 * k * hi; }
-      const v = d <= 0 ? clamp(VL - d / 34 * (1 - VL), VL, 1) : clamp(VL - d / Math.max(8, c.W || 20) * (VL - VF), 0, VL), f = R.field.at(w, x, v, this.f9 ||= {}); if (f.S > 0.12) put(16 * Math.min(0.8, f.S) * hi, 'steam'); if (f.T > 0.4) put(6 * (f.T - 0.3) * hi, 'heat');
+      const v = d <= 0 ? clamp(VL - d / Math.max(20, c.Eb) * (1 - VL), VL, 1) : clamp(VL - d / Math.max(8, c.W || 20) * (VL - VF), 0, VL), f = R.field.at(w, x, v, this.f9 ||= {}); if (f.S > 0.12) put(16 * Math.min(0.8, f.S) * hi, 'steam'); if (f.T > 0.4) put(6 * (f.T - 0.3) * hi, 'heat');
     }
     for (const q of R.el.ents) if (q.vortex) { const d = Math.hypot(q.x - x, (z - q.w.Z - bend(q.w, x)) * 0.6); if (d < 9) put(18 * (1 - d / 9), 'whirl'); }
     { const u = R.life.lift(x, y, z); if (u) put(u, 'spout'); }
@@ -29,7 +29,7 @@ export class Air {
     const ts = Math.round(a.spin / PI) * PI, tf = Math.round(a.flip / TAU) * TAU; a.sv = (ts - a.spin) * 7; a.fv = (tf - a.flip) * 7; g.addFlow(dt * 0.03); if (R0() < dt * 50) g.scn.spray(r.pos.x - 1, r.pos.y - 0.3, r.pos.z + (R0() - 0.5) * 3, r.vel.x * 0.4, 2, CZ, 0.05, 0.6, null, 0.6, 0, 0);
   }
   // над каким валом летим: на него и сядем
-  under(r, a) { const g = this.g; for (const w of this.race.waves) { const zl = r.pos.z - w.Z - bend(w, r.pos.x); if (zl < -w.Eb + 0.5 || zl > w.Ef - 2) continue; if (g.w !== w) { g.w = w; g.base = w.speed; w.curl = Math.min(w.curl, r.x - 40); this.race.nav.moved('перелетел'); } a.back = zl < 0; return; } }
+  under(r, a) { const g = this.g; for (const w of this.race.waves) { const zl = inBand(w, r.pos.x, r.pos.z); if (zl === null) continue; if (g.w !== w) { g.w = w; g.base = w.speed; w.curl = Math.min(w.curl, r.x - 40); this.race.nav.moved('перелетел'); } a.back = zl < 0; return; } }
   // ветер видно: он срывает воду с кромки и несёт её вверх столбами, под которыми и стоит прыгать
   draw(dt) {
     const g = this.g, R = this.race, x0 = g.r.pos.x; for (const w of R.waves) for (const L of w.list || []) { if (!L.K.wind || L.b < x0 - 10 || L.a > x0 + 170) continue; const n = 9, sp = (L.b - L.a) / n; for (let i = 0; i < n; i++) { const X = L.a + (i + 0.5 + 0.3 * Math.sin(i * 7.3 + w.lane * 3)) * sp; if (X < x0 - 12 || X > x0 + 170) continue; const c = col(w, X, this.c8 ||= {}), Z = w.Z + c.b;

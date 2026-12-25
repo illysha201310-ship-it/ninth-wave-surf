@@ -1,0 +1,2 @@
+// Что грузится до меню и что после: имя, КБ, секунда начала
+{ const L = performance.getEntriesByType('resource').map((e) => [e.name.split('/').slice(-2).join('/'), Math.round((e.decodedBodySize || e.transferSize) / 1024), (e.startTime / 1000).toFixed(1)]); await G9.crew.load(); const by = L.filter((q) => q[1] > 60).map((q) => q.join(' ')); [['marks', JSON.stringify(window.__marks || [])], ['файлов', L.length, 'МБ', (L.reduce((a, q) => a + q[1], 0) / 1024).toFixed(1)], ...by, errs9]; }

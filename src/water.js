@@ -1,4 +1,5 @@
 // Вода: стена волны и открытое море. Прозрачность берёт снимок сцены без воды (uSc, uSd), толща гасит свет по закону Бера.
+import { GLOW_DECL, GLOW_GLSL } from './glow.js';
 import * as THREE from '../vendor/three.module.js';
 import { FIELD_GLSL } from './field.js';
 import { GLSL_SEA, GLSL_WAVE, GLSL_HM, MAXS, VF, VL, DN, DS } from './wave.js';
@@ -7,7 +8,7 @@ import { GLSL_SS, GLSL_SKY, GLSL_CAUS, GLSL_COMET, lin } from './env.js';
 export const SLOTS = 5, PN = 7;
 const VARY = 'varying vec3 vP,vNn; varying vec2 vQ; varying float vUp,vK,vHo,vSt,vLp,vBk,vV;';
 const FRAG = /* glsl */`
-uniform sampler2D uN,uSc,uRip; uniform highp sampler2D uSd; uniform vec3 uGlowC,uFoam,uRider; uniform float uT,uBio,uVolc,uH,uLava,uPl,uWeave,uIce; uniform vec4 uWh,uRipC,uCall; uniform vec2 uRes,uNF,uCallD; uniform float uWhA;
+uniform sampler2D uN,uSc,uRip; uniform highp sampler2D uSd; uniform vec3 uGlowC,uFoam,uRider; uniform float uT,uBio,uVolc,uH,uLava,uPl,uWeave,uIce; uniform vec4 uWh,uRipC,uCall; uniform vec2 uRes,uNF,uCallD; uniform float uWhA; ${GLOW_DECL}
 ${VARY}
 ${GLSL_SKY}${GLSL_HM}${GLSL_CAUS}${GLSL_COMET}
 float lz(float d){return uNF.x*uNF.y/(uNF.y-d*(uNF.y-uNF.x));}
@@ -23,7 +24,7 @@ void main(){
   if(uSeg.y>uSeg.x&&(vP.x<uSeg.x||vP.x>uSeg.y))discard;
   #endif
   #ifdef OCEAN
-  for(int i=0;i<${SLOTS};i++){ if(uB[i].w<.5||abs(vP.x-uB[i].z)>1380.||vP.x<uBe[i].z+1.||vP.x>uBe[i].w-1.)continue; float zl=vP.z-uB[i].x-bendF(uBb[i],uBe[i].x,vP.x); for(int j=0;j<3;j++){vec3 q=uBs[i*3+j]; if(q.x!=0.)zl-=q.x*ss(q.y,q.z,vP.x);} if(uBd[i].z>.5){float dq=clamp((vP.x-uBd[i].x)/uBd[i].y,0.,${DN - 1}.),di=floor(dq);zl-=mix(texelFetch(uDM,ivec2(int(di),i),0).b,texelFetch(uDM,ivec2(min(int(di)+1,${DN - 1}),i),0).b,dq-di);} float ov=uUnder>.5?9.:2.5; if(zl>-uB[i].y+ov&&zl<uBe[i].y-ov)discard; }
+  for(int i=0;i<${SLOTS};i++){ if(uB[i].w<.5||abs(vP.x-uB[i].z)>1380.||vP.x<uBe[i].z+1.||vP.x>uBe[i].w-1.)continue; float zl=vP.z-uB[i].x-bendF(uBb[i],uBe[i].x,vP.x); for(int j=0;j<3;j++){vec3 q=uBs[i*3+j]; if(q.x!=0.)zl-=q.x*ss(q.y,q.z,vP.x);} float ov=uUnder>.5?9.:uBd[i].z>.5?.4:2.5; if(zl>-uB[i].y+ov&&zl<uBe[i].y-ov)discard; }
   #endif
   vec3 N=normalize(vNn),E=cameraPosition-vP; float dist=length(E); E/=dist; bool below=dot(N,E)<0.; float up=clamp(vUp,0.,1.),nearF=1./(1.+dist*.006);
   vec2 q=toW(vec2(vQ.x,-vQ.y)),ql=vQ,wp=toW(vP.xz),q2=vec2(q.x*.8-q.y*.6,q.x*.6+q.y*.8);
@@ -104,6 +105,7 @@ void main(){
     else { float s1=texture2D(uN,vec2(ql.x*.018-uT*.42,ql.y*.11)).g,s2=texture2D(uN,vec2(ql.x*.05-uT*.9,ql.y*.30)).g,li=ss(.62,.92,s1*.7+s2*.45),cv9=fract((vP.x+abs(vV-A.z)/A.w*3.4)*.105-uT*1.25),ch9=ss(.0,.10,cv9)*(1.-ss(.16,.34,cv9)); vec3 gc=Q.w<.5?uGlowC:Q.w<1.5?vec3(.40,.42,1.25):vec3(.30,.12,.55);colr=mix(colr,mix(uMid,gc,Q.w<.5?.45:.7),m*(Q.w<.5?.34:.40))+gc*(li*(Q.w<.5?.16:.36)+ch9*(Q.w<.5?.34:0.))*m; }
   }
   #endif
+  ${GLOW_GLSL}
   colr+=uVolc*(1.-uLava)*vec3(1.,.30,.07)*pow(b.g,5.)*ss(.45,.7,a.r)*(.15+face)*.35;
   colr+=uFlash*.10; gl_FragColor=${lin('haze(colr,E,dist)')};
 }`;
@@ -117,16 +119,16 @@ export function createWater(scene, U) {
       for (let j = 0; j < NV; j++) { pos.set([x, rows[j], 0], (i * NV + j) * 3); if (i < NX - 1 && j < NV - 1) { const a = i * NV + j, b = a + NV; idx[k++] = a; idx[k++] = b; idx[k++] = a + 1; idx[k++] = b; idx[k++] = b + 1; idx[k++] = a + 1; } } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); return g;
   };
-  const gHi = heroGeo(150, 270, 40, 150, 66), gLo = heroGeo(90, 150, 24, 72, 40);
+  const gHi = heroGeo(120, 220, 28, 104, 48), gLo = heroGeo(64, 116, 14, 44, 26);
   const HERO_VERT = /* glsl */`
     ${GLSL_SEA}${GLSL_WAVE}
     uniform float uX,uDentT; uniform vec4 uDent; uniform sampler2D uN; ${VARY}
     void main(){
-      float x=uX+position.x,v=position.y; vec3 p=wp(x,v); float H=gH,W=gW,k=gk,g=uGrow,b0=gb; vHo=min(gh,1.); vSt=gst;
-      float e=.003,a=min(v+e,1.),b=max(v-e,0.); if(v<=VL&&a>VL)a=VL; if(v>VL&&b<VL)b=VL;
-      vec3 tv=wp(x,a)-wp(x,b),tx=wp(x+.6,v)-wp(x-.6,v); vec3 n=normalize(cross(tx,tv)); { float cr=exp(-pow((v-VL)/.055,2.))*(1.-.85*vHo); n=normalize(mix(n,normalize(vec3(0.,1.,.25)),cr*.8)); } // гребень без складки, пока вал не завернулся
-      float s; if(v<VF){float u=1.-v/VF,o=u*.35+.65*u*u*u;s=mix(-W,-uEf,o);} else if(v<VL)s=-W+(v-VF)/(VL-VF)*(W+.9*H);
-      else{float q=(v-VL)/(1.-VL);s=mix(.9*H,uEb,q*.3+.7*q*q);}
+      float x=uX+position.x,v=position.y; float e=.003,a=min(v+e,1.),b=max(v-e,0.); if(v<=VL&&a>VL)a=VL; if(v>VL&&b<VL)b=VL;
+      col(x+.6); vec3 pr=pt(x+.6,v); col(x-.6); vec3 pl=pt(x-.6,v); col(x); vec3 p=pt(x,v); float H=gH,W=gW,k=gk,g=uGrow,b0=gb; vHo=min(gh,1.); vSt=gst;
+      vec3 tv=pt(x,a)-pt(x,b),tx=pr-pl; vec3 n=normalize(cross(tx,tv)); { float cr=exp(-pow((v-VL)/.05,2.))*(1.-ss(.05,.5,vHo))*.6; n=normalize(mix(n,normalize(vec3(n.x,1.,0.)),cr)); }
+      float s; if(v<VF){float u=1.-v/VF,o=u*.35+.65*u*u*u;s=mix(-W,-gEf,o);} else if(v<VL)s=-W+(v-VF)/(VL-VF)*(W+.9*H);
+      else{float q=(v-VL)/(1.-VL);s=mix(.9*H,gEb,q*.3+.7*q*q);}
       vQ=vec2(x,s-uZ-b0); float th=smoothstep(VF-.04,VF+.10,v);
       vUp=(v<VL?clamp((v-VF)/(VL-VF),0.,1.):1.-ss(VL+.02,VL+.13,v))*g*ss(.6,3.,H); vLp=exp(-abs(v-VL)*60.)*g*ss(1.,4.,H);
       vK=k*th*(1.-smoothstep(.84,.95,v))*ss(.3,2.,H); vBk=v>VL?ss(6.,-14.,x-uCurl)*uBrk*(1.-ss(VL+.05,.97,v))*ss(uXp-170.,uXp-60.,x)*g*ss(.3,2.,H):0.;
@@ -139,7 +141,7 @@ export function createWater(scene, U) {
     }`;
   const dmA = new Float32Array(DN * SLOTS * 4); for (let i = 0; i < DN * SLOTS; i++) dmA.set([1, -1, 0, 0], i * 4); const dm = new THREE.DataTexture(dmA, DN, SLOTS, THREE.RGBAFormat, THREE.FloatType); dm.needsUpdate = true; const DM = val(dm), FL = val(null);
   const heroes = Array.from({ length: SLOTS }, (_, i) => {
-    const u = { ...U, uH0: val(6), uCurl: val(0), uHol: val(1), uTl: val(18), uXp: val(0), uL: val(700), uGrow: val(0), uBrk: val(0), uAmp: val(1), uZ: val(0), uEf: val(50), uEb: val(50), uP1: val(0), uBend: val(v4()), uShf: val([0, 1, 2].map(() => new THREE.Vector3())), uSeg: val(new THREE.Vector2(0, -1)), uFlo: val(0), uPa: val(Array.from({ length: PN }, v4)), uPb: val(Array.from({ length: PN }, v4)), uTubes: val(Array.from({ length: MAXS }, v2)), uRamps: val(Array.from({ length: MAXS }, v2)), uDM: DM, uDx: val(new THREE.Vector3(-512, DS, 0)), uRow: val(i), uLn: val(-1), uFl: FL };
+    const u = { ...U, uH0: val(6), uCurl: val(0), uHol: val(1), uTl: val(18), uXp: val(0), uL: val(700), uGrow: val(0), uBrk: val(0), uAmp: val(1), uWs: val(1.5), uTr: val(18), uZ: val(0), uEf: val(50), uEb: val(50), uP1: val(0), uBend: val(v4()), uShf: val([0, 1, 2].map(() => new THREE.Vector3())), uSeg: val(new THREE.Vector2(0, -1)), uFlo: val(0), uPa: val(Array.from({ length: PN }, v4)), uPb: val(Array.from({ length: PN }, v4)), uTubes: val(Array.from({ length: MAXS }, v2)), uRamps: val(Array.from({ length: MAXS }, v2)), uDM: DM, uDx: val(new THREE.Vector3(-512, DS, 0)), uRow: val(i), uLn: val(-1), uFl: FL };
     const m = new THREE.Mesh(i ? gLo : gHi, new THREE.ShaderMaterial({ defines: { HERO: 1 }, uniforms: u, side: THREE.DoubleSide, vertexShader: HERO_VERT, fragmentShader: GLSL_SS + `uniform float uChop,uLn;uniform sampler2D uFl;uniform vec2 uSeg;uniform vec4 uPa[${PN}],uPb[${PN}];` + FRAG }));
     m.frustumCulled = false; m.visible = false; m.layers.set(1); scene.add(m); return { m, u };
   });
@@ -152,7 +154,7 @@ export function createWater(scene, U) {
         void main(){vec2 p=uC+position.xz;float h=hgt(p),e=.4+length(position)*.004;vNn=normalize(vec3(hgt(p-vec2(e,0.))-hgt(p+vec2(e,0.)),2.*e,hgt(p-vec2(0.,e))-hgt(p+vec2(0.,e))));vP=vec3(p.x,h,p.y);vQ=vec2(p.x,-p.y);vUp=vK=vHo=vSt=vLp=vBk=vV=0.;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
       fragmentShader: `${GLSL_SS} uniform float uChop; uniform vec4 uB[${SLOTS}],uBb[${SLOTS}],uBe[${SLOTS}]; uniform vec3 uBs[${SLOTS * 3}]; uniform vec4 uBd[${SLOTS}]; uniform sampler2D uDM; float bendF(vec4 b,float xp,float x){float d=x-xp;return b.x*sin(x*.011+b.y)+b.z*sin(x*.027+b.w)-5e-5*min(d*d,1e6);}` + FRAG }));
     ocean.frustumCulled = false; ocean.layers.set(1); scene.add(ocean); }
-  const setHero = (h, w) => { const u = h.u; h.m.visible = true; u.uH0.value = w.H0; u.uCurl.value = w.curl; u.uHol.value = w.hol; u.uTl.value = w.tl; u.uXp.value = w.xp; u.uL.value = w.L; u.uGrow.value = w.grow; u.uBrk.value = w.brk; u.uAmp.value = w.amp; u.uZ.value = w.Z; u.uEf.value = w.Ef; u.uEb.value = w.Eb; u.uP1.value = w.p1; u.uBend.value.set(w.A1, w.p1, w.A2, w.p2); { const row = u.uRow.value * DN * 4, bd = OU.uBd.value[u.uRow.value]; u.uLn.value = w.pr ? w.lane + 1 : -1; if (w.pr) { const p = w.pr, i0 = Math.max(0, Math.min(p.n - DN, Math.floor((U.uX.value - 200 - p.x0) / 8))); for (let i = 0, k = row; i < DN; i++, k += 4) { dmA[k] = p.h[i0 + i]; dmA[k + 1] = p.st[i0 + i]; dmA[k + 2] = p.dz[i0 + i]; } u.uDx.value.set(p.x0 + i0 * 8, 8, 0); bd.set(p.x0 + i0 * 8, 8, 1, 0); dm.needsUpdate = true; h.dm = true; } else if (w.dm) { for (let i = 0, k = row; i < DN; i++, k += 4) { dmA[k] = w.dm[i]; dmA[k + 1] = -1; dmA[k + 2] = 0; } u.uDx.value.set(w.dx0, DS, 0); bd.z = 0; dm.needsUpdate = true; h.dm = true; } else if (h.dm !== false) { for (let i = 0, k = row; i < DN; i++, k += 4) { dmA[k] = 1; dmA[k + 1] = -1; dmA[k + 2] = 0; } bd.z = 0; dm.needsUpdate = true; h.dm = false; } }
+  const setHero = (h, w) => { const u = h.u; h.m.visible = true; u.uH0.value = w.H0; u.uCurl.value = w.curl; u.uHol.value = w.hol; u.uTl.value = w.tl; u.uXp.value = w.xp; u.uL.value = w.L; u.uGrow.value = w.grow; u.uBrk.value = w.brk; u.uAmp.value = w.amp; u.uZ.value = w.Z; u.uEf.value = w.Ef; u.uEb.value = w.Eb; u.uWs.value = w.ws || 1.5; u.uTr.value = w.tr || 18; u.uP1.value = w.p1; u.uBend.value.set(w.A1, w.p1, w.A2, w.p2); { const row = u.uRow.value * DN * 4, bd = OU.uBd.value[u.uRow.value]; u.uLn.value = w.pr ? w.lane + 2 : -1; if (w.pr) { const p = w.pr, i0 = Math.max(0, Math.min(p.n - DN, Math.floor((U.uX.value - 200 - p.x0) / 8))); for (let i = 0, k = row; i < DN; i++, k += 4) { dmA[k] = p.h[i0 + i]; dmA[k + 1] = p.st[i0 + i]; dmA[k + 2] = p.dz[i0 + i]; } u.uDx.value.set(p.x0 + i0 * 8, 8, 0); bd.set(p.x0 + i0 * 8, 8, 1, 0); dm.needsUpdate = true; h.dm = true; } else if (w.dm) { for (let i = 0, k = row; i < DN; i++, k += 4) { dmA[k] = w.dm[i]; dmA[k + 1] = -1; dmA[k + 2] = 0; } u.uDx.value.set(w.dx0, DS, 0); bd.z = 0; dm.needsUpdate = true; h.dm = true; } else if (h.dm !== false) { for (let i = 0, k = row; i < DN; i++, k += 4) { dmA[k] = 1; dmA[k + 1] = -1; dmA[k + 2] = 0; } bd.z = 0; dm.needsUpdate = true; h.dm = false; } }
     { const P = w.pat || NOP; for (let i = 0; i < PN; i++) { const p = P[i], b = u.uPb.value[i]; if (!p) { b.x = 0; continue; } u.uPa.value[i].set(p.a, p.b, p.c, p.d); b.set(p.fc ? 0 : p.ty, p.k, p.e || 0, p.s || 0); } }
     u.uFlo.value = w.flo; w.seg ? u.uSeg.value.set(w.seg[0], w.seg[1]) : u.uSeg.value.set(0, -1); for (let i = 0; i < 3; i++) { const s = w.shf && w.shf[i]; s ? u.uShf.value[i].set(s[0], s[1], s[2]) : u.uShf.value[i].set(0, 0, 1); }
     for (let i = 0; i < MAXS; i++) { const a = w.tubes[i], b = w.ramps[i]; u.uTubes.value[i].set(a ? a.x0 : -1e5, a ? a.x1 : -1e5 + 40); u.uRamps.value[i].set(b ? b.x0 : -1e5, b ? b.x1 : -1e5 + 40); } };

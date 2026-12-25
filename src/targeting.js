@@ -52,7 +52,7 @@ export class Aimer {
     if (p) { frame(p.w, p.x, p.v, this.F); P0.copy(g.r.pos); P0.y += 1; const E = this.F.P, L = P0.distanceTo(E), h = ab.kind === 'line' ? 2 + L * 0.16 : ab.kind === 'foe' ? 1 : 0; for (let i = 0; i < 40; i++) { const k = i / 39, q = this.path.P[i]; q.lerpVectors(P0, E, k); if (h) q.y += 4 * h * k * (1 - k); else q.y = Math.max(q.y, seaY(q.x, q.z)) + 0.35; } this.path.u.uA.value = ab.kind === 'foe' && !tg ? 0.25 : 0.95; this.path.put(cam); if (this.rw !== p.w) { this.drop(); this.rw = p.w; p.w.pat.unshift(rg); } rg.x = p.x; rg.v = p.v; rg.d = Math.max(4, (ab.A || 4) * me.pow.mul(a.i)); rg.life = 1e9; rg.t = ab.kind === 'channel' ? a.k * 1e9 : ((g.t * 0.9) % 1) * 1e9; }
     else { this.path.m.visible = false; if (this.rw !== me.w) { this.drop(); this.rw = me.w; me.w.pat.unshift(rg); } rg.x = me.x; rg.v = clamp(me.r.v, 0, 1); rg.d = 26 + 24 * a.k; rg.t = a.k * 1e9; rg.k = ab.ult ? 0.4 : 0.8; }
     // черта дальности поперёк трёх направлений
-    if (p) { const x = me.x + ab.R, zc = R.zc + bend(R.waves[0], x), G = R.T.gap * 1.5; for (let i = 0; i < 56; i++) { const q = this.rng.P[i], z = zc - G + 2 * G * i / 55; q.set(x, seaY(x, z) + 0.4, z); } this.rng.put(cam); } else this.rng.m.visible = false;
+    if (p) { const x = me.x + ab.R, zc = R.zc + bend(R.waves[0], x), G = R.T.gap * Math.max(1.5, R.waves.length / 2); for (let i = 0; i < 56; i++) { const q = this.rng.P[i], z = zc - G + 2 * G * i / 55; q.set(x, seaY(x, z) + 0.4, z); } this.rng.put(cam); } else this.rng.m.visible = false;
   }
 }
 void AB; void VF; void VL; void fOf;

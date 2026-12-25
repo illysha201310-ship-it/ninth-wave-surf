@@ -1,4 +1,5 @@
-// Арена (WaveWorldSystem): три направления, в каждом 4–5 волн друг за другом.
+// Арена (WaveWorldSystem): пять рядов волн (на уроке три), в каждом 4–5 волн друг за другом.
+// Валы круглые: вода поделена между соседями ровно по ложбине, поэтому с вала на вал доска переезжает без шва.
 // Направление = одна гряда. Рост, крутизна и сдвиг лежат в массивах вдоль x, их читают и физика (wave.js), и шейдер.
 // Поэтому способность, которая меняет массив, меняет настоящую воду.
 import { VF, VL, makeWave, ss } from './wave.js';
@@ -6,7 +7,7 @@ import { VF, VL, makeWave, ss } from './wave.js';
 const vOf = (f) => VF + f * (VL - VF), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export const CZ = 13.4; // общая скорость валов к берегу: друг для друга они стоят, как полосы дороги
 export const AS = 8; // шаг профиля, метров
-export const LANES = ['l', 'm', 'r'], LN = { l: 1, m: 0, r: -1 }, LNAME = { 1: 'Левое', 0: 'Центр', '-1': 'Правое' };
+export const LANES = ['l2', 'l', 'm', 'r', 'r2'], LN = { l2: 2, l: 1, m: 0, r: -1, r2: -2 }, LNAME = { 2: 'Дальнее левое', 1: 'Левое', 0: 'Центр', '-1': 'Правое', '-2': 'Дальнее правое' };
 
 // виды волн. h: рост, st: крутизна, пол седловины задаёт трасса. feat ставит на волну то, ради чего на неё едут
 const line = (x, n, f0, f1, st = 7) => Array.from({ length: n }, (_, i) => ({ t: 'star', x: x + i * st, f: f0 + (f1 - f0) * (i / Math.max(1, n - 1)) }));
@@ -30,24 +31,24 @@ export const KIND = {
 
 // трасса → направления. def.lanes: { l: ['roll', ...], m: [...], r: [...] }. Седловины у соседей стоят вразбег: рядом всегда есть живая волна
 export function buildArena(def, rnd = Math.random) {
-  const HK = { l: 1.2, m: 1, r: 0.84 }, SK = { l: 1.05, m: 1, r: 0.97 }, solo = !!def.solo, len = def.len, goal = len - 60, H = def.H, gap = 6.0 * H + 10, N = Math.ceil((len + 1500) / AS), X0 = -500, rr = rnd() * 6.28, waves = [], marks = [];
-  for (const k of solo ? ['m'] : LANES) {
+  const HK = { l2: 1.24, l: 1.12, m: 1, r: 0.92, r2: 0.86 }, SK = { l2: 1.05, l: 1.03, m: 1, r: 0.985, r2: 0.97 }, solo = !!def.solo, len = def.len, goal = len - 60, H = def.H, gap = 5.2 * H + 14, N = Math.ceil((len + 1500) / AS), X0 = -500, rr = rnd() * 6.28, waves = [], marks = [];
+  for (const k of solo ? ['m'] : LANES.filter((q) => def.lanes[q])) {
     const list = def.lanes[k], n = list.length, h0 = H * HK[k], w = makeWave({ H: h0, speed: def.v * SK[k], hol: 0.96, tl: h0 * 2.3, T: 0, xp: -260, rnd: () => 0.4 }), lane = LN[k], fl = def.floor ?? 0.2, sad = def.sad ?? 92;
-    Object.assign(w, { c: CZ, T: -40 + lane * gap / CZ, Zend: 1e9, L: 1e6, brk: 1, grow: 1, go: true, trial: true, race: true, arena: true, lane, k, seg: [-900, len + 900], flo: 0.84, A1: 13, p1: rr, A2: 3, p2: 1.4, owner: 'me', curl: -60, shf: (def.turns || []).slice(0, 3), Ef: 2.05 * h0 + 7, Eb: 3.1 * h0, pat: [], TT: [], RR: [], obs: [], its: [], H1: h0, list: [] });
-    if (solo) { w.Ef = 3 * H + 20; w.Eb = 4 * H; }
+    Object.assign(w, { c: CZ, T: -40 + lane * gap / CZ, Zend: 1e9, L: 1e6, brk: 1, grow: 1, go: true, trial: true, race: true, arena: true, lane, k, seg: [-900, len + 900], flo: 0.84, A1: 13, p1: rr, A2: 3, p2: 1.4, owner: 'me', curl: -60, shf: (def.turns || []).slice(0, 3), Ef: gap / 2, Eb: gap / 2, ws: 1.9, tr: 30, pat: [], TT: [], RR: [], obs: [], its: [], H1: h0, list: [] });
+    if (solo) { w.Ef = 3 * H + 20; w.Eb = 4 * H; w.ws = 1.5; }
     // границы волн: первая длиннее, у боковых направлений сдвиг, чтобы седловины не совпали
-    const off = solo ? 0 : { l: -0.34, m: 0, r: 0.34 }[k], step = len / n; let a = -500;
+    const off = solo ? 0 : { l2: 0.2, l: -0.34, m: 0, r: 0.34, r2: -0.2 }[k], step = len / n; let a = -500;
     for (let i = 0; i < n; i++) { const b = i === n - 1 ? len + 900 : clamp((i + 1 + off) * step + (rnd() - 0.5) * 50, a + 170, len + 900), kd = KIND[list[i]]; w.list.push({ i, kind: list[i], K: kd, a, b, h: solo ? Math.min(kd.h, 1.24) : kd.h * (1 + 0.12 * (rnd() - 0.5)), am: solo ? 0 : kd.am ?? 0.07, per: kd.per ?? 120, st: kd.st, dz: solo ? 0 : (rnd() - 0.5) * 2 }); a = b; }
     const pr = (w.pr = { x0: X0, n: N, h: new Float32Array(N), h1: new Float32Array(N), st: new Float32Array(N), dz: new Float32Array(N) }), slack = 0.38 * H + 1;
     for (let j = 0; j < N; j++) {
       const x = X0 + j * AS; let h = fl, st = 0, dz = 0, W = 0; for (const q of w.list) { const e = ss(q.a - 4, q.a + sad * 0.72, x) * (1 - ss(q.b - sad * 0.72, q.b + 4, x)); h = Math.max(h, fl + (q.h * (1 + q.am * Math.sin((x - q.a) / q.per * 6.283)) - fl) * e); const g = 1e-4 + ss(q.a - 60, q.a + 60, x) * (1 - ss(q.b - 60, q.b + 60, x)); st += q.st * g; dz += q.dz * g; W += g; }
-      if (x < 20) h = Math.max(h, w.list[0].h); pr.h[j] = pr.h1[j] = h; pr.st[j] = st / W; pr.dz[j] = dz / W * (lane === 1 ? 0.5 : lane === -1 ? 0.5 : 0.18) * slack - (lane === 1 ? 0.3 * slack : lane === -1 ? -0.3 * slack : 0);
+      if (x < 20) h = Math.max(h, w.list[0].h); pr.h[j] = pr.h1[j] = h; pr.st[j] = st / W; pr.dz[j] = dz / W * (lane ? 0.8 : 0.3) * slack;
     }
     const feats = []; for (const q of w.list) { const A = Math.max(q.a, 0), B = Math.min(q.b, goal - 30), L = B - A; if (L < 120 || (solo ? false : k !== 'm' && A < 60)) { if (L >= 260) feats.push(...q.K.feat(A + 130, L - 130, rnd)); continue; } feats.push(...q.K.feat(A, L, rnd)); marks.push({ x: A, k, n: q.kind }); }
     w.fld = []; w.strm = [];
     for (const q of feats) {
       if (q.x > goal - 25) continue; if (k === 'm' && (q.t === 'rock' || q.t === 'field') && q.x < 170) continue;
-      if (def.soft && (q.t === 'rock' || q.t === 'field')) continue;
+      if (def.soft && (q.t === 'rock' || q.t === 'field')) continue; if (q.t === 'rock' && Math.abs(lane) === 2 && rnd() < 0.4) continue;
       if (q.t === 'tube') { w.TT.push({ x0: q.x, x1: q.x + q.L, name: 'ТРУБА' }); } else if (q.t === 'ramp' || q.t === 'cross') w.RR.push({ x0: q.x, x1: q.x + q.L, vx: q.vx || 0, name: 'ТРАМПЛИН' });
       else if (q.t === 'stream') w.strm.push({ a: q.x, b: q.x + q.L, c: vOf(q.f), d: 0.105 }); else if (q.t === 'rock') w.obs.push({ x: q.x, f: q.f, r: 1, home: true }); else if (q.t === 'field') w.fld.push(q); else w.its.push(q);
     }
@@ -67,12 +68,15 @@ export function saddleEnd(w, x) { let d = 0; for (; d < 300; d += AS) if (hAt(w,
 // ---------- изменение воды способностями ----------
 // бугор роста: dh > 0 вода или дно поднялись, < 0 осели. Держится T секунд и мягко сходит
 export class Shaper {
-  constructor(waves) { this.waves = waves; this.L = []; }
+  constructor(waves) { this.waves = waves; this.L = []; for (const w of waves) w.pr.g = new Float32Array(w.pr.h1); this.live = false; }
   add(w, x, R, dh, T = 6, rise = 0.6) { const q = { w, x, R, dh, T, rise, t: 0 }; this.L.push(q); return q; }
+  // g: какой вода хочет стать, h: какая она сейчас. h догоняет g не быстрее настоящей воды, поэтому доску не бросает
   step(dt) {
-    const am = this.amp || 1; if (!this.L.length && !this.dirty && am === this.am9) return; this.am9 = am; for (const w of this.waves) { w.pr.h.set(w.pr.h1); if (am !== 1) for (let i = 0; i < w.pr.n; i++) if (w.pr.h[i] > 0.5) w.pr.h[i] *= am; } this.dirty = false;
-    for (const q of this.L) { q.t += dt; if (q.at) q.x = q.at(); const e = ss(0, q.rise, q.t) * (1 - ss(q.T - 1.4, q.T, q.t)), p = q.w.pr, i0 = Math.max(0, Math.floor((q.x - q.R - p.x0) / AS)), i1 = Math.min(p.n - 1, Math.ceil((q.x + q.R - p.x0) / AS)); for (let i = i0; i <= i1; i++) { const u = Math.abs(p.x0 + i * AS - q.x) / q.R; if (u < 1) p.h[i] = clamp(p.h[i] + q.dh * e * (1 - u * u) ** 2, 0.12, 2.1); } }
-    if (this.L.length) { this.dirty = true; this.L = this.L.filter((q) => q.t < q.T); }
+    this.n = (this.n || 0) + 1; const am = this.amp || 1; if (!this.L.length && !this.dirty && am === this.am9) { this.live = false; return; } this.am9 = am; this.live = true;
+    for (const w of this.waves) { const p = w.pr; p.g.set(p.h1); if (am !== 1) for (let i = 0; i < p.n; i++) p.g[i] *= 1 + (am - 1) * ss(0.35, 0.65, p.h1[i]); }
+    for (const q of this.L) { q.t += dt; if (q.at) q.x = q.at(); const e = ss(0, q.rise, q.t) * (1 - ss(q.T - 1.4, q.T, q.t)), p = q.w.pr, i0 = Math.max(0, Math.floor((q.x - q.R - p.x0) / AS)), i1 = Math.min(p.n - 1, Math.ceil((q.x + q.R - p.x0) / AS)); for (let i = i0; i <= i1; i++) { const u = Math.abs(p.x0 + i * AS - q.x) / q.R; if (u < 1) p.g[i] = clamp(p.g[i] + q.dh * e * (1 - u * u) ** 2, 0.12, 2.1); } }
+    let mv = 0; const m = 1.5 * dt; for (const w of this.waves) { const { h, g, n } = w.pr; for (let i = 0; i < n; i++) { const d = g[i] - h[i]; if (d === 0) continue; if (Math.abs(d) < 1e-3) h[i] = g[i]; else { mv = 1; h[i] += clamp(d, -m, m); } } }
+    this.L = this.L.filter((q) => q.t < q.T); this.dirty = this.L.length > 0 || mv > 0;
   }
 }
 export { vOf };

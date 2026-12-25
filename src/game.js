@@ -13,7 +13,7 @@ import { makeJelly, makeHoop, BELL } from './things.js';
 import { createLife } from './life.js';
 import { createDeep } from './deep.js';
 import { createStage } from './stage.js';
-import { onBack, onFlat, E0 } from './nav.js';
+import { onBack, onFlat, hold, mark } from './nav.js';
 import { Aimer } from './targeting.js';
 import { Body } from './body.js';
 import { Race } from './race.js';
@@ -251,13 +251,16 @@ export class Game {
   endLive() { if (!this.live) return; const L = this.live; this.live = null; this.ui.live(null); if (L.t > 0.7) { if (L.k === 'tube') this.best.tube = Math.max(this.best.tube, L.t); this.trick(`${L.name} ${L.t.toFixed(1).replace('.', ',')} с`, L.pts); } }
   goLive(k, name, rate, dt) { if (this.live && this.live.k !== k) this.endLive(); const L = this.live ||= { k, name, t: 0, pts: 0 }; L.t += dt; L.pts += rate * dt * (1 + Math.min(L.t, 5) * 0.25); this.addFlow(dt * 0.035 * (k === 'tube' && this.board.id === 'neon' ? 2 : 1)); this.ui.live(name, L.t, L.pts * this.mult); }
   water(dt, inp) {
+    const r = this.r, rc = this.race.on ? this.race : null; if (!rc || !rc.shape.live || r.loop || r.mode === 'rail') { r.zw = null; return this.water2(dt, inp); } hold(this.w, r, rc.shape.n); this.water2(dt, inp); if (r.state === 'water' && r.mode === 'face' && !r.loop) mark(this.w, r, rc.shape.n); else r.zw = null;
+  }
+  water2(dt, inp) {
     const r = this.r, B = this.board, w = this.w, rc = this.race.on ? this.race : null; if (rc && onBack(r.v) && !r.loop) return rc.nav.back(dt, inp); r.age += dt; if (r.loop) return this.loopRide(dt, inp); if (r.mode === 'rail') return this.rail(dt, inp);
     const F = frame(w, r.x, r.v, this.F), f = fOf(r.v), c = F.c, d = c.d, S = w.H0 / 10, flow = this.flowT > 0 ? 1 : 0;
     const K = this.kit, m = this.race.on ? this.race.mod(K.mod()) : K.mod(), steer = clamp(inp.steer, -1, 1) * (r.fling > 0 || K.dash > 0 ? 0 : 1), nose = inp.g1 && Math.abs(steer) < 0.6 && f < 0.85 && this.need('nose');
     // пауэрслайд: доска идёт боком, копит рывок
     const drift = inp.down && Math.abs(steer) > 0.4 && f > 0.02 && !this.inTube && (this.has('slide') || (r.slideT > 0.5 && this.need('slide'))); r.slide = damp(r.slide, drift && this.has('slide') ? Math.sign(steer) : 0, 7, dt);
     if (inp.down && Math.abs(steer) > 0.4 && !this.inTube) r.slideT += dt; else { if (r.slideT > 0.45 && this.has('slide') && f > 0) { r.V += this.t - (r.slT || -9) > 6 ? Math.min(3.5, r.slideT * 3) : 0; r.slT = this.t; this.trick('Пауэрслайд', 160 + Math.min(3, r.slideT) * 260); this.fan(F, 90, Math.sign(r.slide), 1.6); this.audio.whoosh(); } r.slideT = 0; }
-    if (rideCore(r, w, F, steer, dt, { B, base: this.base, flow, up: inp.up, down: inp.down, drift, nose, tube: this.inTube, m, free: rc && rc.nav.free(steer), full: !!rc, loop: () => this.need('loop') })) return this.startLoop(F); if (rc) this.around(dt, w); if (rc && r.v < E0) rc.nav.edge(-1); const flat = rc && onFlat(r.v); if (flat) w.curl = Math.min(w.curl, r.x - 34);
+    if (rideCore(r, w, F, steer, dt, { B, base: this.base, flow, up: inp.up, down: inp.down, drift, nose, tube: this.inTube, m, free: rc && rc.nav.free(steer), full: !!rc, loop: () => this.need('loop') })) return this.startLoop(F); if (rc) this.around(dt, w); if (rc && r.v < 0) rc.nav.edge(-1); const flat = rc && onFlat(r.v); if (flat) w.curl = Math.min(w.curl, r.x - 34);
     if (r.fling > 0) { r.fling -= dt; r.th = damp(r.th, r.flTh, 16, dt); r.thv = 0; r.V = Math.max(r.V, this.base * 1.15); } else if (K.dash > 0) { r.th = damp(r.th, r.dth, 24, dt); r.thv = 0; } r.cutUp = Math.max(0, (r.cutUp || 0) - dt);
     if (r.pullT > 0) { r.pullT -= dt; r.v += (vOf(clamp(r.pullV, 0.05, 0.9)) - r.v) * (1 - Math.exp(-7 * dt)); } const hol = ss(0.25, 0.75, c.h), sn = Math.sin(r.th), cs = Math.cos(r.th); r.pos.copy(F.P); { const h = this.race.on ? this.race.life.rise(w, F.P) : 0; this.rs9 = damp(this.rs9 || 0, h, h > (this.rs9 || 0) ? 26 : 10, dt); if (this.rs9 > 0.01) r.pos.addScaledVector(F.N, this.rs9); } this.addOff(); r.nrm = NRM.copy(F.N); const nf = fOf(r.v);
     if (r.th > 0.6) { r.up = 0.95; r.upF = Math.max(r.upF || 0, nf); } else r.up -= dt;
@@ -277,7 +280,10 @@ export class Game {
     else if (d < -w.tl * 0.72) w.curl = r.x + w.tl * 0.72; r.qn = Math.max(0, r.qn - dt * 0.12);
     if (!r.qte) { if (inp.jump && !r.jh) r.charge = Math.min(1, r.charge + dt * 1.9); if (!inp.jump) { r.jh = false; if (r.charge > 0) { const p = r.charge; r.charge = 0; if (F.N.y > 0.12) { this.launch(F, nf > 0.85, p); return; } } } }
     // гребень: влетел круто = вылет, подъехал полого = скольжение по кромке
-    if (nf > 0.93 && hol < 0.1) { const vup = r.V * sn; if (rc && rc.nav.wantOver(inp) && !((r.th > 0.62 || r.charge > 0) && vup > 4.2)) { rc.nav.slip(); return; } r.v = Math.min(r.v, vOf(0.985)); if ((r.th > 0.62 || r.charge > 0 || r.cutUp > 0) && vup > 4.2) { const p = r.fling > 0 ? 0.6 + 1.1 * r.flQ : r.cutUp > 0 ? 0.95 : r.charge; r.charge = 0; this.launch(F, true, p); return; } this.toRail(); return; }
+    if (rc && rc.kind !== 'trick' && !w.trial9 && rc.waves.length > 1) { // круглый купол: переезжаем его по воде. В воздух бросает трамплин или Space
+      if (nf > 0.93 && hol < 0.3 && ((c.r > 0.35 && r.th > 0.55 && r.V * sn > 6) || r.fling > 0 || r.cutUp > 0)) { const p = r.fling > 0 ? 0.6 + 1.1 * r.flQ : r.cutUp > 0 ? 0.95 : r.charge; r.charge = 0; this.launch(F, true, p); return; }
+      if (r.v > VL && r.v < VL + 0.1 && hol >= 0.3) r.v = VL; /* дальше 0.1: это уже спина соседнего вала, её не трогаем */ }
+    else if (nf > 0.93 && hol < 0.1) { const vup = r.V * sn; if (rc && rc.nav.wantOver(inp) && !((r.th > 0.62 || r.charge > 0) && vup > 4.2)) { rc.nav.slip(); return; } r.v = Math.min(r.v, vOf(0.985)); if ((r.th > 0.62 || r.charge > 0 || r.cutUp > 0) && vup > 4.2) { const p = r.fling > 0 ? 0.6 + 1.1 * r.flQ : r.cutUp > 0 ? 0.95 : r.charge; r.charge = 0; this.launch(F, true, p); return; } this.toRail(); return; }
     const cr = Math.max(Math.abs(r.edge) * r.V / this.base, Math.abs(r.slide)); this.railSpray(cr, dt); if (cr > 0.4) this.fan(F, Math.ceil(cr * dt * 120), Math.sign(r.slide || r.edge), 1 + Math.abs(r.slide) * 0.5);
     if (Math.random() < dt * 24) this.scn.spray(r.pos.x - 0.8, r.pos.y + 0.05, r.pos.z, r.V * 0.4, 1.5 + Math.random() * 2, w.c + 1 + Math.random(), 0.14 + Math.random() * 0.2, 0.6, this.tint());
     if ((inp.down || this.inTube) && nf > 0.1) { point(w, r.x - 0.4, Math.min(r.v + 1.1 / F.metric, VL - 0.02), TMP); this.scn.spray(TMP.x, TMP.y, TMP.z, r.V * 0.45, 1 + Math.random() * 3, w.c + 2 + Math.random() * 2, 0.1 + Math.random() * 0.18, 0.5, this.tint()); }
@@ -351,7 +357,7 @@ export class Game {
     if (Math.abs(steer) > 0.25 && !near) a.sv = damp(a.sv, steer * 7.0 * sp, 7, dt); else { const tg = Math.round((a.spin + a.sv * 0.13) / PI) * PI; a.sv += ((tg - a.spin) * (near ? 150 : 70) - a.sv * (near ? 20 : 14)) * dt; }
     if (fl && !near) a.fv = damp(a.fv, fl * 6.4 * sp, 7, dt); else { const tg = Math.round((a.flip + a.fv * 0.16) / TAU) * TAU; a.fv += ((tg - a.flip) * (near ? 90 : 46) - a.fv * (near ? 15 : 11.5)) * dt; } a.spin += a.sv * dt; a.flip += a.fv * dt; if (a.boost) { const q = Math.min(a.boost.left, 13 * dt); a.boost.left -= q; a.flip += a.boost.s * q; a.fv = 0; if (a.boost.left <= 0) a.boost = null; }
     const kg = a.t > 0.12 ? this.kit.grab(inp) : null, g = kg ? kg : inp.g1 && inp.g2 && this.need('rocket') ? 'g12' : inp.g1 ? 'g1' : inp.g2 && this.need('method') ? 'g2' : inp.g3 && this.need('super') ? 'g3' : null; a.cur = g; if (g) { a.grabs[g] = (a.grabs[g] || 0) + dt; this.addFlow(dt * 0.02); }
-    if (a.back) return this.race.nav.airBack(dt); const zl = inBand(w, r.x, r.pos.z); if (a.hop && a.t < a.T * 0.55) { a.gap = 9; return; } if (zl === null || zl > w.Ef - 2) { if (r.pos.y < amb(r.x, r.pos.z)) this.toSea(); return; }
+    if (a.back) return this.race.nav.airBack(dt); const zl = inBand(w, r.x, r.pos.z); if (a.hop && a.t < a.T * 0.55) { a.gap = 9; return; } if (this.race.on && zl === null && this.race.nav.airSide(w, r)) return; if (zl === null || (!w.pr && zl > w.Ef - 2)) { if (r.pos.y < amb(r.x, r.pos.z)) this.toSea(); return; } if (w.pr && !a.hop && zl < -0.5) { a.back = true; return; }
     const h = faceAt(w, r.x, r.pos.z), rf = roofAt(w, r.x, r.pos.z), py = r.pos.y - r.vel.y * dt; r.v = h.v; { const gp = r.pos.y - h.y, cl = a.gap == null || a.gap === 5 ? -r.vel.y : (a.gap - gp) / Math.max(dt, 1e-3); a.cl = a.cl == null ? cl : damp(a.cl, cl, 30, dt); a.gap = gp; } // cl: с какой скоростью сближаемся с водой
     if (rf > h.y + 0.8 && py >= rf - 0.4 && r.pos.y < rf + 0.05 && r.vel.y < 0 && a.t > 0.25) { this.burst(r.pos, 34, 0.3, 5); this.audio.splash(0.4); const e = Math.abs(ang(a.spin)) > 1.05 && Math.abs(Math.abs(ang(a.spin)) - PI) > 1.05; if (e) { this.goUnder('Недокрутил', w); return; } const n = this.landName(false); this.endChain(); r.yaw = 0; this.toRail(); if (n) this.trick(n.nm + ' на гребень', n.pts + 300); else this.trick('Приземлился на гребень', 300); }
     else if (a.aim && !a.aim.dead && a.aim.x > r.x - 1.5 && r.pos.y > h.y - 1.2) { /* летим над волной к медузе */ }

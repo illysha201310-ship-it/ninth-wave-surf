@@ -36,8 +36,8 @@ export const SPOTS = [
   {
     id: 'ash', lvl: 5, name: 'Пепельный риф', tag: 'Чёрная вода под проснувшимся вулканом',
     H: 28, speed: 26, hol: 1, tl: 54, chop: 1.3, P: 17, mix: { stars: 1, tube: 3, ramp: 3 },
-    c: { deep: '#0f1019', mid: '#332c38', glow: '#ff7a3a', foam: '#ffe2c8', top: '#231a22', hor: '#c4502e', sun: '#ff9a55', land: '#2a1f22', rock: '#1c1518', sand: '#4a342e' },
-    sunDir: [0.8, 0.13, -0.55], fog: 0.0013, light: 2.6, amb: 2.0, volcano: 1,
+    c: { deep: '#1a2036', mid: '#5c4660', glow: '#ff8c4c', foam: '#ffe2c8', top: '#231a22', hor: '#c4502e', sun: '#ff9a55', land: '#2a1f22', rock: '#1c1518', sand: '#4a342e' },
+    sunDir: [0.8, 0.13, -0.55], fog: 0.0013, light: 3.4, amb: 3.8, volcano: 1,
   },
   {
     id: 'ninth', lvl: 8, name: 'Девятый вал', tag: 'Сорок два метра. Четырнадцать этажей воды идут прямо на тебя',

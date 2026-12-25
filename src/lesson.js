@@ -3,12 +3,12 @@ import { AB, KIT } from './abilities.js';
 import { fOf } from './ride.js';
 const S = { // k клавиша, t что будет, f(R, m, dt) доля сделанного: 1 = готово
   up: { k: 'A', t: 'Вверх по стене', f: (R) => fOf(R.g.r.v) / 0.7 },
-  down: { k: 'D', t: 'Вниз: там разгон', f: (R, m) => { m.v0 ??= R.g.r.V; m.ok ||= fOf(R.g.r.v) < 0.34; return m.ok ? 1 : (1 - fOf(R.g.r.v)) * 0.9; } },
+  down: { k: 'D', t: 'Вниз: там разгон', f: (R, m) => { m.v0 ??= R.g.r.V; const f9 = fOf(R.g.r.v); m.f0 = Math.max(m.f0 ?? f9, f9); m.ok ||= f9 < 0.34 || (f9 < m.f0 - 0.3 && R.g.r.th < 0); return m.ok ? 1 : (1 - fOf(R.g.r.v)) * 0.9; } },
   pump: { k: 'A D', t: 'Качай волну вверх и вниз, ход растёт', f: (R, m) => { const s = R.g.r.th > 0.3 ? 1 : R.g.r.th < -0.3 ? -1 : 0; if (s && s !== m.s) { m.s = s; m.n = (m.n || 0) + 1; } return (m.n || 0) / 5; } },
   jump: { k: 'Пробел', t: 'Прыжок. У гребня вылет выше', f: (R, m) => { const r = R.g.r; if (r.state === 'air' && r.air && !r.air.hop) m.a = Math.max(m.a || 0, r.air.t); return (m.a || 0) / 0.45; } },
   flip: { k: 'S E', t: 'В прыжке зажми S и нажми E: сальто', f: (R, m) => { const r = R.g.r; if (r.state === 'air' && r.air) m.a = Math.max(m.a || 0, Math.abs(r.air.flip || 0) / 4.5); return m.a || 0; } },
   hop: { k: 'Q', t: 'Перелети на соседний вал', f: (R) => R.hops },
-  cross: { k: 'D', t: 'Можно и по воде: съезжай вниз и плыви на волну справа', f: (R, m) => { m.c ??= R.cross; return R.cross - m.c || (fOf(R.g.r.v) < 0 ? 0.5 : 0.1); } },
+  cross: { k: 'D', t: 'Можно и по воде: съедь вниз и отпусти D. Доска сама доплывёт до волны справа', f: (R, m) => { m.c ??= R.cross; return R.cross - m.c || (fOf(R.g.r.v) < 0 ? 0.5 : 0.1); } },
   back: { k: 'D Q', t: 'И обратно, на ближний', f: (R, m) => { m.h ??= R.hops; return R.hops - m.h; } },
   tuck: { k: 'W', t: 'Держи: сгруппируйся и лети быстрее', f: (R, m, dt) => { if (R.inp && R.inp.up) m.t = (m.t || 0) + dt; return (m.t || 0) / 1.6; } },
   turn: { k: 'A', t: 'Держи и не отпускай: доска крутит полный круг, ехать можно куда угодно', f: (R, m) => { const r = R.g.r; if (r.state === 'water') m.a = Math.max(m.a || 0, Math.abs(r.th || 0)); return (m.a || 0) / 2.3; } },
