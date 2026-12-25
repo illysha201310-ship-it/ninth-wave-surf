@@ -1,6 +1,14 @@
-// Весь звук рождается в коде: океан, всплески и своя сёрф-рок дорожка
+// Весь звук рождается в коде: океан, всплески и своя музыка: море, гонка, вызов, Девятый вал
+const hz = (m) => 440 * 2 ** ((m - 69) / 12);
+// roots: по такту на число. arp: рисунок восьмыми поверх аккорда. Жар (heat 0..1) добавляет слои: чем ближе соперник и финиш, тем плотнее
+const MOOD = {
+  race: { bpm: 176, roots: [45, 45, 45, 45, 41, 41, 43, 43, 45, 45, 48, 48, 41, 43, 40, 40], arp: [0, 2, 1, 2, 3, 2, 1, 2], sc: [0, 7, 12, 15, 19], low: 12 },
+  boss: { bpm: 148, roots: [38, 38, 38, 39, 38, 38, 34, 36, 38, 38, 41, 39, 34, 36, 37, 37], arp: [0, 1, 0, 2, 0, 1, 3, 1], sc: [0, 1, 7, 8, 12], low: 0, half: true },
+  last: { bpm: 132, roots: [33, 33, 36, 31, 29, 29, 31, 28, 33, 33, 40, 36, 29, 31, 28, 28], arp: [0, 1, 2, 3, 4, 3, 2, 1], sc: [0, 7, 12, 15, 19], low: 0, half: true },
+};
 export class Audio {
-  constructor() { this.ctx = null; this.on = true; this.music = true; }
+  constructor() { this.ctx = null; this.on = true; this.music = true; this.mood = 'sea'; this.heat = 0; }
+  tune(m) { if (this.mood === m) return; this.mood = m; this.step = 0; this.heat = 0; if (this.ctx) this.next = this.ctx.currentTime + 0.12; }
   start() {
     if (this.ctx) { this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -20,10 +28,12 @@ export class Audio {
     set(this.roar.G.gain, u ? 0.5 : (0.05 + s.near * 0.42 + (s.ride ? s.big * 0.22 : 0)) * (s.air ? 0.45 : 1)); set(this.roar.F.frequency, u ? 130 : s.tube ? 420 : 200 + s.near * 260 + s.speed * 60);
     set(this.sub.G.gain, u ? 0.9 : s.near * s.near * 1.1); set(this.hiss.G.gain, u || s.air ? 0.006 : 0.012 + s.near * 0.02 + (s.ride ? s.speed * 0.045 : 0)); set(this.hiss.F.frequency, s.tube ? 1100 : 2600);
     set(this.lap.G.gain, !u && !s.ride ? 0.05 + 0.04 * Math.sin(t * 1.1) * Math.sin(t * 0.37) : 0); set(this.wind.G.gain, s.air ? 0.2 : u ? 0 : 0.012 + s.chop * 0.02);
-    set(this.musF.frequency, u ? 260 : s.tube ? 850 : s.air ? 3200 : s.ride ? 9000 : 700); set(this.mus.gain, this.music ? (s.flow ? 0.34 : s.ride ? 0.25 : 0.10) : 0);
+    set(this.musF.frequency, u ? 260 : s.tube ? 850 : s.air ? 3200 : s.ride ? 9000 : 700); set(this.mus.gain, this.music ? (s.flow ? 0.34 : MOOD[this.mood] ? 0.27 + 0.05 * this.heat : s.ride ? 0.25 : 0.10) : 0);
   }
-  noise(f0, f1, len, g, type = 'bandpass', q = 0.8) { const c = this.ctx; if (!c) return; const s = c.createBufferSource(); s.buffer = this.nb; const F = c.createBiquadFilter(), G = c.createGain(), t = c.currentTime; F.type = type; F.Q.value = q; F.frequency.setValueAtTime(f0, t); F.frequency.exponentialRampToValueAtTime(f1, t + len); G.gain.setValueAtTime(0.0001, t); G.gain.linearRampToValueAtTime(g, t + 0.02); G.gain.exponentialRampToValueAtTime(0.0001, t + len); s.connect(F).connect(G).connect(this.out); s.start(t, Math.random() * 1.5, len + 0.05); }
-  tone(f, len, g, type = 'triangle', at = 0, f2) { const c = this.ctx; if (!c) return; const o = c.createOscillator(), G = c.createGain(), t = c.currentTime + at; o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + len); G.gain.setValueAtTime(g, t); G.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(G).connect(this.out); o.start(t); o.stop(t + len); }
+  // звук из точки: громкость по расстоянию, сторона по камере
+  at(pos, fn) { const c = this.ctx; if (!c || !this.cam) return; const m = this.cam.matrixWorld.elements, dx = pos.x - m[12], dy = pos.y - m[13], dz = pos.z - m[14], d = Math.hypot(dx, dy, dz) + 0.01, g = c.createGain(), p = c.createStereoPanner(), f = c.createBiquadFilter(); g.gain.value = 1.15 / (1 + (d / 26) ** 1.5); if (g.gain.value < 0.02) return; p.pan.value = Math.max(-0.9, Math.min(0.9, (dx * m[0] + dy * m[1] + dz * m[2]) / d)); f.type = 'lowpass'; f.frequency.value = Math.max(600, 16000 / (1 + d / 40)); f.connect(p).connect(g).connect(this.out); const o = this.dst; this.dst = f; try { fn(); } finally { this.dst = o; } }
+  noise(f0, f1, len, g, type = 'bandpass', q = 0.8) { const c = this.ctx; if (!c) return; const s = c.createBufferSource(); s.buffer = this.nb; const F = c.createBiquadFilter(), G = c.createGain(), t = c.currentTime; F.type = type; F.Q.value = q; F.frequency.setValueAtTime(f0, t); F.frequency.exponentialRampToValueAtTime(f1, t + len); G.gain.setValueAtTime(0.0001, t); G.gain.linearRampToValueAtTime(g, t + 0.02); G.gain.exponentialRampToValueAtTime(0.0001, t + len); s.connect(F).connect(G).connect(this.dst || this.out); s.start(t, Math.random() * 1.5, len + 0.05); }
+  tone(f, len, g, type = 'triangle', at = 0, f2) { const c = this.ctx; if (!c) return; const o = c.createOscillator(), G = c.createGain(), t = c.currentTime + at; o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + len); G.gain.setValueAtTime(g, t); G.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(G).connect(this.dst || this.out); o.start(t); o.stop(t + len); }
   star(n) { const k = [0, 2, 4, 7, 9][n % 5]; this.tone(880 * 2 ** (k / 12), 0.16, 0.13); this.tone(1760 * 2 ** (k / 12), 0.1, 0.05, 'sine', 0.04); }
   ring() { [0, 4, 7, 12].forEach((k, i) => this.tone(660 * 2 ** (k / 12), 0.35, 0.12, 'triangle', i * 0.06)); }
   jump(k) { this.noise(500, 2600, 0.35 + k * 0.2, 0.35 * k + 0.15); }
@@ -37,10 +47,27 @@ export class Audio {
   flow() { [0, 3, 7, 10, 12, 15].forEach((k, i) => this.tone(330 * 2 ** (k / 12), 0.4, 0.13, 'sawtooth', i * 0.045)); this.noise(300, 5000, 0.7, 0.3); }
   cheer() { [0, 4, 7].forEach((k) => this.tone(523 * 2 ** (k / 12), 0.5, 0.08, 'triangle', 0.05)); }
   // 164 удара в минуту, ля минор: гитара шестнадцатыми, бас, барабаны
-  seq() {
-    const c = this.ctx; if (c.state !== 'running') return; const S = 60 / 164 / 4; if (this.next < c.currentTime - 0.3) this.next = c.currentTime + 0.05;
+  // гонка: прямая бочка, бас восьмыми, гитара. Вызов: тяжёлые барабаны, хор, малая секунда. Девятый вал: то же, но медленнее и шире
+  hunt(M) {
+    const c = this.ctx, S = 60 / M.bpm / 4, H = this.heat; if (this.next < c.currentTime - 0.3) this.next = c.currentTime + 0.05;
     while (this.next < c.currentTime + 0.16) {
-      const i = this.step % 16, bar = (this.step / 16 | 0) % 16, t = this.next, root = [45, 45, 43, 43, 41, 41, 40, 40, 45, 48, 43, 38, 41, 43, 40, 40][bar], hz = (m) => 440 * 2 ** ((m - 69) / 12);
+      const i = this.step % 16, bar = (this.step / 16 | 0) % 16, t = this.next, root = M.roots[bar], major = root === 43 || root === 41 || root === 48 || root === 36 || root === 34 || root === 31 || root === 29, sc = major && !M.half ? [0, 7, 12, 16, 19] : M.sc, fill = bar % 4 === 3 && i >= 12;
+      if (M.half) {
+        if ([0, 3, 6, 10].includes(i) || fill) this.drum(t, i ? 105 : 130, i ? 52 : 36, i ? 0.2 : 0.34, i ? 0.62 : 0.95); if (i === 8) { this.snare(t, 0.5); this.nz(t, 900, 0.4, 0.16, 'bandpass'); } if (H > 0.45 && i % 2 === 0) this.hat(t, i % 4 ? 0.05 : 0.08);
+        if (i === 0) { for (const [k, d] of [[0, 1], [7, 1.004], [12, 0.996], [bar % 4 === 3 ? 13 : 15, 1.002]]) this.pad(t, hz(root + 12 + k) * d, S * 16, 0.05 + 0.03 * H); if (bar % 8 === 0) this.nz(t, 5200, 1.6, 0.16, 'highpass'); }
+        if (i % 2 === 0) this.pluck(t, hz(root - (i % 8 === 6 ? 0 : 0) + (i === 14 ? 1 : 0)), 0.16, 0.34, 300 + 500 * H, false); if (H > 0.3 || bar % 8 > 3) this.pluck(t, hz(root + 24 + sc[M.arp[(i >> 1) % 8]] + (i % 2 ? 12 : 0)), 0.08, 0.05 + 0.07 * H, 2300 + 1500 * H, true);
+      } else {
+        if (i % 4 === 0) this.drum(t, 160, 46, 0.12, 0.8); if (i === 4 || i === 12 || fill && i % 2) this.snare(t, 0.34); if (H > 0.5 || i % 2 === 0) this.hat(t, i % 4 === 2 ? 0.12 : 0.045); if (bar % 8 === 0 && i === 0) this.nz(t, 5600, 1.3, 0.17, 'highpass');
+        if (i % 2 === 0) this.pluck(t, hz(root - 12 + (i % 8 === 6 ? 12 : i === 10 ? 7 : 0)), 0.12, 0.36, 380 + 420 * H, false); const n = M.arp[(i >> 1) % 8]; if (bar % 8 !== 7 || i < 10) this.pluck(t, hz(root + 12 + sc[n]), i % 2 ? 0.06 : 0.1, (i % 2 ? 0.07 : 0.13) * (0.7 + 0.5 * H), 2300 + 1600 * H, true);
+        if (H > 0.6 && i % 4 === 2) [0, 7, 12].forEach((k) => this.pluck(t, hz(root + 24 + k), 0.08, 0.05, 4200, true)); if (H > 0.8 && i === 0) [0, 7].forEach((k) => this.pad(t, hz(root + 24 + k), S * 15, 0.045));
+      } this.next += S; this.step++;
+    }
+  }
+  pad(t, f, len, g) { const c = this.ctx, F = c.createBiquadFilter(), G = c.createGain(); F.type = 'lowpass'; F.frequency.setValueAtTime(420, t); F.frequency.linearRampToValueAtTime(1100, t + len * 0.5); F.frequency.linearRampToValueAtTime(500, t + len); G.gain.setValueAtTime(0.0001, t); G.gain.linearRampToValueAtTime(g, t + 0.12); G.gain.setValueAtTime(g, t + len * 0.8); G.gain.linearRampToValueAtTime(0.0001, t + len + 0.15); F.connect(G).connect(this.mus); G.connect(this.send); for (const d of [-7, 7]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = d; o.connect(F); o.start(t); o.stop(t + len + 0.2); } }
+  seq() {
+    const c = this.ctx; if (c.state !== 'running') return; if (MOOD[this.mood]) { this.hunt(MOOD[this.mood]); return; } const S = 60 / 164 / 4; if (this.next < c.currentTime - 0.3) this.next = c.currentTime + 0.05;
+    while (this.next < c.currentTime + 0.16) {
+      const i = this.step % 16, bar = (this.step / 16 | 0) % 16, t = this.next, root = [45, 45, 43, 43, 41, 41, 40, 40, 45, 48, 43, 38, 41, 43, 40, 40][bar];
       if (i % 8 === 0 || i === 10) this.drum(t, 150, 45, 0.13, 0.75); if (i === 4 || i === 12 || i === 6 && bar % 2 === 0) this.snare(t, 0.3); if (i % 2 === 0) this.hat(t, i % 4 ? 0.05 : 0.09);
       if (i % 4 === 0 || i % 8 === 6) this.pluck(t, hz(root - 12 + (i === 12 ? 7 : 0)), 0.2, 0.34, 420, false);
       const major = root === 43 || root === 41 || root === 48 || root === 40, sc = major ? [0, 4, 7, 9, 12] : [0, 3, 7, 10, 12], ph = [[0, 0, 2, 2, 3, 3, 2, 2], [4, 4, 3, 3, 2, 2, 1, 1], [0, 1, 2, 3, 4, 3, 2, 1], [2, 2, 2, 2, 1, 1, 0, 0]][[0, 1, 0, 3, 0, 1, 2, 3, 0, 1, 0, 2, 0, 1, 2, 3][bar]];

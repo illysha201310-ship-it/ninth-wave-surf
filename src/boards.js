@@ -1,5 +1,6 @@
 // Доски: форма, рисунок, характер
 import * as THREE from '../vendor/three.module.js';
+import { paintBoard, PAINTS } from './paint.js';
 
 // sp скорость, tu поворот, pop прыжок, st устойчивость (1 = обычная). perk читает game.js
 export const BOARDS = [
@@ -22,8 +23,10 @@ const OUT = { // полуширина от хвоста (0) к носу (1)
   gun: [[0, 0.06], [0.06, 0.36], [0.25, 0.82], [0.48, 1], [0.7, 0.82], [0.88, 0.42], [0.96, 0.16], [1, 0.01]],
   square: [[0, 0.7], [0.03, 0.78], [0.25, 0.95], [0.5, 1], [0.75, 0.92], [0.92, 0.7], [0.98, 0.5], [1, 0.4]],
 };
-function width(shape, t) {
-  const p = OUT[shape];
+OUT.needle = [[0, 0.08], [0.06, 0.32], [0.25, 0.78], [0.45, 1], [0.66, 0.84], [0.84, 0.46], [0.94, 0.17], [1, 0.005]];
+const TAIL = { squash: [[0, 0.42], [0.06, 0.62]], pin: [[0, 0.04], [0.06, 0.34]], swallow: [[0, 0.62], [0.06, 0.74]], square: [[0, 0.7], [0.05, 0.78]] };
+const outline = (b) => (b.own ? [...(TAIL[b.tail] || TAIL.squash), ...OUT[b.shape].slice(2)] : OUT[b.shape]), swal = (b) => (b.own ? b.tail === 'swallow' : b.shape === 'fish');
+function width(p, t) {
   for (let i = 1; i < p.length; i++) if (t <= p[i][0]) {
     const [a, wa] = p[i - 1], [b, wb] = p[i], k = (t - a) / (b - a);
     const wp = p[Math.max(0, i - 2)][1], wn = p[Math.min(p.length - 1, i + 1)][1];
@@ -34,20 +37,22 @@ function width(shape, t) {
 }
 export const rocker = (b, x) => { const t = x / b.len + 0.5; return (t > 0.55 ? 0.17 * ((t - 0.55) / 0.45) ** 2.2 : 0) + (t < 0.2 ? 0.05 * ((0.2 - t) / 0.2) ** 2 : 0); };
 
+// контур сверху для значков: cx, cy центр, k точек на метр, нос вверх
+export function plan(b, cx, cy, k) { const ol = outline(b), sw = swal(b), P = [], N = 34; for (const m of [1, -1]) for (let i = 0; i <= N; i++) { const t = m > 0 ? i / N : 1 - i / N; P.push([cx + m * width(ol, t) * b.w * k, cy - (t - 0.5) * b.len * k]); } if (sw) P.push([cx, cy + (0.5 * b.len - 0.24) * k]); return 'M' + P.map((p) => p.map((v) => v.toFixed(2)).join(' ')).join('L') + 'Z'; }
 function shell(b) {
-  const NI = 72, NJ = 40, pos = [], uv = [], idx = [];
+  const NI = 72, NJ = 40, pos = [], uv = [], idx = [], ol = outline(b), sw = swal(b);
   for (let i = 0; i <= NI; i++) {
-    const t = i / NI, w = width(b.shape, t) * b.w, th = 0.034 * Math.min(1, 0.35 + 3 * Math.min(t + 0.1, 1 - t));
+    const t = i / NI, w = width(ol, t) * b.w, th = 0.034 * (b.th || 1) * Math.min(1, 0.35 + 3 * Math.min(t + 0.1, 1 - t));
     for (let j = 0; j <= NJ; j++) {
       const a = j / NJ * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
       let x = (t - 0.5) * b.len;
-      if (b.shape === 'fish') x += 0.24 * Math.max(0, 1 - t / 0.16) * (1 - Math.min(1, Math.abs(c) * 1.25)); // хвост ласточкой
+      if (sw) x += 0.24 * Math.max(0, 1 - t / 0.16) * (1 - Math.min(1, Math.abs(c) * 1.25)); // хвост ласточкой
       pos.push(x, rocker(b, x) + Math.sign(s) * Math.pow(Math.abs(s), 0.6) * th, c * w);
       const top = j <= NJ / 2; uv.push(t, top ? 0.505 + 0.49 * (c + 1) / 2 : 0.005 + 0.49 * (c + 1) / 2);
       if (i < NI && j < NJ) { const p = i * (NJ + 1) + j, q = p + NJ + 1; idx.push(p, q, p + 1, q, q + 1, p + 1); }
     }
   }
-  const cap = pos.length / 3; pos.push(-b.len / 2 + (b.shape === 'fish' ? 0.24 : 0), rocker(b, -b.len / 2), 0); uv.push(0.01, 0.75);
+  const cap = pos.length / 3; pos.push(-b.len / 2 + (sw ? 0.24 : 0), rocker(b, -b.len / 2), 0); uv.push(0.01, 0.75);
   for (let j = 0; j < NJ; j++) idx.push(cap, j, j + 1);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
   return g;
@@ -123,9 +128,15 @@ const PAINT = {
 };
 const cv = (k = 2) => { const c = document.createElement('canvas'); c.width = 1024 * k; c.height = 512 * k; const x = c.getContext('2d', { willReadFrequently: k === 1 }); x.scale(k, k); x.fillStyle = '#000'; x.fillRect(0, 0, 1024, 512); return x; };
 
-const cache = {};
+const cache = {}, skins = {};
+// краска своей доски: одно полотно на рисунок, пока меняются только размеры, оно не перерисовывается
+function skin(d) { const k = d.art + d.mat + d.c.join(); if (skins[k]) return skins[k]; let sd = 11; const R = () => ((sd = (sd * 16807) % 2147483647) / 2147483647), c = cv(2), e = cv(1); paintBoard(d, c, e, R); const t = new THREE.CanvasTexture(c.canvas); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; const em = PAINTS[d.art] && PAINTS[d.art].em; let et = null; if (em) { et = new THREE.CanvasTexture(e.canvas); et.colorSpace = THREE.SRGBColorSpace; } const L = Object.keys(skins); if (L.length > 6) { const o = skins[L[0]]; o.t.dispose(); if (o.et) o.et.dispose(); delete skins[L[0]]; } return (skins[k] = { t, et }); }
+const FIN = { 1: [[-0.32, 0, 1.45]], 2: [[-0.28, 0.5, 1.1], [-0.28, -0.5, 1.1]], 3: [[-0.36, 0, 1], [-0.26, 0.55, 1], [-0.26, -0.55, 1]], 4: [[-0.25, 0.58, 1], [-0.25, -0.58, 1], [-0.35, 0.34, 0.85], [-0.35, -0.34, 0.85]] };
+let finG = null; const finGeo = () => finG ||= (() => { const s = new THREE.Shape(); s.moveTo(0, 0); s.quadraticCurveTo(-0.05, -0.12, -0.17, -0.2); s.quadraticCurveTo(-0.13, -0.08, -0.15, 0); return new THREE.ExtrudeGeometry(s, { depth: 0.012, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.003, bevelSegments: 2, curveSegments: 24 }); })();
+function ownBoard(b) { const G = new THREE.Group(), s = skin(b.d), M = { wood: [0.62, 0], foam: [0.85, 0], carbon: [0.24, 0.35], glass: [0.08, 0.05] }[b.mat] || [0.5, 0], m = new THREE.MeshPhysicalMaterial({ map: s.t, roughness: M[0], metalness: M[1], clearcoat: b.mat === 'foam' ? 0 : 0.7, clearcoatRoughness: 0.12 }); if (s.et) { m.emissiveMap = s.et; m.emissive.set(0xffffff); m.emissiveIntensity = 0.9; } if (b.opacity) { m.transparent = true; m.opacity = b.opacity; } G.add(new THREE.Mesh(shell(b), m)); G.userData.mat = m; const fm = new THREE.MeshPhysicalMaterial({ color: b.d.c[1], roughness: 0.3, clearcoat: 0.6 }); for (const [x, z, k] of FIN[b.fins] || FIN[3]) { const f = new THREE.Mesh(finGeo(), fm); f.scale.setScalar(k); f.position.set(x * b.len + 0.08, rocker(b, x * b.len) - 0.02, z * b.w); G.add(f); } return G; }
 export function makeBoard(b) {
   if (cache[b.id]) return cache[b.id];
+  if (b.own) { for (const k in cache) if (k.startsWith('own') && +k.slice(3) < +b.id.slice(3) - 6) { cache[k].children[0].geometry.dispose(); delete cache[k]; } return (cache[b.id] = ownBoard(b)); }
   const G = new THREE.Group(); let sd = 11; const R = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
   const c = cv(b.id === 'lava' ? 1 : 2), e = cv(b.id === 'lava' ? 1 : 2); PAINT[b.id](c, e, R);
   const tex = new THREE.CanvasTexture(c.canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16;

@@ -12,6 +12,6 @@ export function rideCore(r, w, F, steer, dt, o) {
   const hol = ss(0.25, 0.75, c.h), cap = 1 - 0.38 * hol; if (hol > 0 && f > cap - 0.04 && r.th > 0) { r.capT = steer > 0.5 && hol > 0.8 ? (r.capT || 0) + dt : 0; if (r.capT > 0.28 && o.loop && o.loop()) { r.capT = 0; return true; } r.th = damp(r.th, 0, 9, dt); r.thv = Math.min(r.thv, 0); }
   const sn = Math.sin(r.th), cs = Math.cos(r.th);
   let Vt = o.base * (0.9 + 0.22 * c.st) * B.sp * (1 + (o.flow || 0) * 0.2) * m.v; if (o.up) Vt *= 1.17; if (o.down) Vt *= o.drift ? 0.85 : 0.6; if (o.nose) Vt *= 0.95; if (f < 0) Vt *= 0.75; if (d > 90) Vt *= 0.85; if (o.tube && !o.down) Vt *= 1.08;
-  r.V += (Vt - r.V) * (o.down ? 1.2 : 0.55) * dt; const gs = -10 * F.V.y * sn * dt; r.V += gs * (gs < 0 ? Math.min(m.up, B.id === 'ice' ? 0.35 : 1) : 0.85); r.V = clamp(r.V, o.base * 0.5, o.base * 2.1);
+  r.V += (Vt - r.V) * (o.down ? 1.2 : 0.55) * dt; const gs = -10 * F.V.y * sn * dt; r.V += gs * (gs < 0 ? Math.min(m.up, B.id === 'ice' || B.ice9 ? 0.35 : 1) : 0.85); r.V = clamp(r.V, o.base * 0.5, o.base * 2.1);
   r.x += r.V * Math.max(cs, -0.1) * dt * F.X.x; r.v += r.V * sn * dt / F.metric; if (hol > 0 && r.v > vOf(cap)) r.v = damp(r.v, vOf(cap), 7, dt); if (r.v < VF - 0.07) r.v = VF - 0.07; return false;
 }

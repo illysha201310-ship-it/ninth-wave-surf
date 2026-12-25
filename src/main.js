@@ -11,6 +11,10 @@ import { KITS } from './kits.js';
 import { icon } from './icons.js';
 import { moveNames } from './moves.js';
 import { createActs, waveGauge, bubbles, fillIcons, key } from './hud.js';
+import { createRaceHud } from './racehud.js';
+import { FOES, raceSpot, loadCareer } from './career.js';
+import { createClub } from './club.js';
+import { createWorkshop } from './workshop.js';
 
 const T0 = performance.now(), $ = (s) => document.querySelector(s), fmt = (n) => Math.round(n).toLocaleString('ru-RU');
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -20,6 +24,7 @@ const KEY = 'devyaty-val-2', save = { stars: 0, boards: ['wood'], best: {}, wins
 try { const old = JSON.parse(localStorage.getItem('devyaty-val-1') || '{}'); if (old.boards) Object.assign(save, { stars: old.stars || 0, boards: old.boards, rider: old.rider || 'capy' }); Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* без сохранения тоже играем */ }
 if (!save.v4) Object.assign(save, { v4: true, spot: 'world', rider: 'lio' }); // первая встреча с открытым миром
 save.world = { step: 0, gift: {}, rings: 0, race: 0, seen: [], ...save.world };
+save.career = loadCareer(save.career);
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* нет доступа */ } };
 
 // ---------- прокачка ----------
@@ -34,7 +39,7 @@ let renderer;
 try { renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); } catch { document.body.innerHTML = '<p style="padding:40px;font:20px sans-serif;color:#fff">Браузер не дал включить 3D (WebGL). Включи аппаратное ускорение в настройках браузера и обнови страницу.</p>'; throw new Error('no webgl'); }
 $('#stage').append(renderer.domElement);
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(65, 1, 0.15, 5200), scn = createScenery(scene), post = createPost(renderer, scn.U), audio = new Audio();
-const pxTop = Math.min(devicePixelRatio || 1, 1.6), pxLow = Math.min(1, pxTop); let px = pxTop;
+const pxTop = Math.min(devicePixelRatio || 1, 1.6), pxLow = Math.min(0.68, pxTop); let px = pxTop;
 function resize() {
   const w = innerWidth, h = innerHeight; renderer.setPixelRatio(px); renderer.setSize(w, h); cam.aspect = w / h; scn.setPx(h * px * 0.9); post.size(Math.round(w * px), Math.round(h * px));
   shift();
@@ -54,6 +59,7 @@ const ui = {
   announce(txt, cls = '') { if (waveT > 0.4) { line = line.filter((q) => q[0] !== 'announce'); line.push(['announce', txt, cls]); return; } const a = $('#ann'); a.textContent = txt; a.className = 'on ' + cls; annT = 2.2; },
   toast(txt) { if (waveT > 0.4) { line = line.filter((q) => q[0] !== 'toast'); line.push(['toast', txt]); return; } const a = $('#toast'); a.textContent = txt; a.className = 'on'; toastT = 2.6; },
   trick(name, val, mult, note, rep) {
+    if (game.race.on && game.race.kind !== 'trick' && val < 700 && !note) return;
     const t = $('#trick'); t.innerHTML = ''; t.append(el('b', '', name), el('span', '', '+' + fmt(val))); if (note) t.append(el('i', note === 'криво' ? 'bad' : '', note)); else if (rep > 1) t.append(el('i', 'bad', 'повтор'));
     t.className = ''; void t.offsetWidth; t.className = 'on' + (val > 4000 ? ' huge' : ''); trickT = 1.9;
   },
@@ -73,24 +79,24 @@ const ui = {
 const isTouch = matchMedia('(pointer: coarse)').matches; document.body.classList.toggle('touch', isTouch);
 const game = new Game(scene, cam, scn, ui, audio); game.boost = (b) => Object.fromEntries(UP.map(([k, , v]) => [k, b[k] * (1 + v * save.up[k])])); scn.onThunder = () => audio.thunder();
 game.ws = save.world; game.keep = store; game.gift = (n) => { save.stars += n; store(); }; game.buzz = (k) => { for (const p of navigator.getGamepads ? navigator.getGamepads() : []) if (p && p.vibrationActuator) p.vibrationActuator.playEffect('dual-rumble', { duration: 140, strongMagnitude: Math.min(1, k), weakMagnitude: k * 0.4 }).catch(() => {}); if (isTouch && navigator.vibrate) navigator.vibrate(12 + 40 * k); };
-window.__game = game; window.__sea = sea;
+window.__game = game; window.__sea = sea; audio.cam = cam; const rh = createRaceHud(game); Object.assign(ui, { count: rh.count, pass: rh.pass, finish: rh.finish, foeCast: rh.foeCast, raceEnd(res) { pend = res; } }); let pend = null;
 
 // ---------- управление ----------
 const down = new Set(), touch = { x: 0, y: 0, jump: false, g1: false, g2: false, g3: false, flow: false, exit: false, skip: false, a1: false, a2: false }, mb = { a1: false, a2: false };
 const tap = new Set(), K = (...c) => c.some((k) => down.has(k) || tap.has(k)); // tap держит короткое нажатие до следующего кадра, иначе оно теряется
 addEventListener('keydown', (e) => {
-  if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.repeat) return; if (card) { dropCard(); return; } down.add(e.code); tap.add(e.code);
-  if (e.code === 'Tab' && screen === 'play' && !paused && game.open) mapOn(!$('#map').hidden ? false : true); if (e.code === 'KeyM') toggleSound(); if ((e.code === 'Escape' || e.code === 'KeyP') && performance.now() - pausedAt > 350) { if (screen === 'play') pause(!paused); else if (screen === 'end') menu(); else if (panel) openPanel(null); }
-  if (e.code === 'KeyR' && screen === 'play' && !paused) game.lineupGo(); if ((e.code === 'Enter' || e.code === 'Space') && screen !== 'play' && !(document.activeElement && document.activeElement.tagName === 'BUTTON')) play();
+  if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && e.target.tagName !== 'INPUT' && screen === 'play') e.preventDefault(); if (e.target.tagName === 'INPUT' && e.target.type === 'text') { if (e.code === 'Enter' || e.code === 'Escape') e.target.blur(); return; } if (e.repeat) return; if (card) { dropCard(); return; } down.add(e.code); tap.add(e.code);
+  if (e.code === 'Tab' && screen === 'play' && !paused && game.open) mapOn(!$('#map').hidden ? false : true); if (e.code === 'KeyM') toggleSound(); if ((e.code === 'Escape' || e.code === 'KeyP') && performance.now() - pausedAt > 350) { if (screen === 'play') pause(!paused); else if (screen === 'end') menu(); else if (panel) { club.close(); openPanel(null); } }
+  if (e.code === 'KeyR' && screen === 'play' && !paused) game.lineupGo(); if ((e.code === 'Enter' || e.code === 'Space') && screen !== 'play' && !club.busy && !(document.activeElement && ['BUTTON', 'INPUT'].includes(document.activeElement.tagName))) { if (screen === 'end') play(true); else if (document.body.classList.contains('ob')) $('#obGo').click(); else if (panel === 'place') play(); else if (!panel) club.go(); }
 });
 addEventListener('keyup', (e) => down.delete(e.code)); addEventListener('blur', () => { down.clear(); if (screen === 'play' && !paused) pause(true); });
 function input() {
-  const i = { steer: (K('KeyA', 'ArrowLeft') ? 1 : 0) - (K('KeyD', 'ArrowRight') ? 1 : 0) - touch.x, up: K('KeyW', 'ArrowUp') || touch.y < -0.55, down: K('KeyS', 'ArrowDown') || touch.y > 0.55, jump: K('Space') || touch.jump, g1: K('KeyJ', 'KeyZ') || touch.g1, g2: K('KeyK', 'KeyX') || touch.g2, g3: K('KeyL', 'KeyC') || touch.g3, flow: K('ShiftLeft', 'ShiftRight', 'KeyF') || touch.flow, exit: K('KeyE') || touch.exit, e: K('KeyE') || touch.exit, leave: K('KeyG', 'Backspace'), skip: K('KeyT') || touch.skip, look: K('KeyQ'), a1: mb.a1 || tap.has('m1') || touch.a1 || K('KeyU'), a2: mb.a2 || tap.has('m2') || touch.a2 || K('KeyI') };
+  const i = { steer: (K('KeyA', 'ArrowLeft') ? 1 : 0) - (K('KeyD', 'ArrowRight') ? 1 : 0) - touch.x, up: K('KeyW', 'ArrowUp') || touch.y < -0.55, down: K('KeyS', 'ArrowDown') || touch.y > 0.55, jump: K('Space') || touch.jump, g1: K('KeyJ', 'KeyZ') || touch.g1, g2: K('KeyK', 'KeyX') || touch.g2, g3: K('KeyL', 'KeyC') || touch.g3, flow: K('ShiftLeft', 'ShiftRight', 'KeyF') || touch.flow, exit: K('KeyE') || touch.exit, e: K('KeyE') || touch.exit, leave: K('KeyG', 'Backspace'), skip: K('KeyT') || touch.skip, look: K('KeyB'), hop: K('KeyQ') || touch.hop, a1: mb.a1 || tap.has('m1') || touch.a1 || K('KeyU'), a2: mb.a2 || tap.has('m2') || touch.a2 || K('KeyI') };
   for (const p of navigator.getGamepads ? navigator.getGamepads() : []) if (p && p.connected) {
     const b = (n) => p.buttons[n] && p.buttons[n].pressed, ax = p.axes[0] || 0, ay = p.axes[1] || 0; if (Math.abs(ax) > 0.2) i.steer -= ax; if (b(14)) i.steer += 1; if (b(15)) i.steer -= 1;
-    i.up ||= ay < -0.55 || b(12); i.down ||= ay > 0.55 || b(13); i.jump ||= b(0); i.g1 ||= b(2); i.g2 ||= b(3); i.g3 ||= b(1); i.flow ||= b(5); i.exit ||= b(4); i.e ||= b(4); i.leave ||= b(9); i.a1 ||= b(6); i.a2 ||= b(7); i.skip ||= b(8); const cx = p.axes[2] || 0, cy = p.axes[3] || 0; if (Math.hypot(cx, cy) > 0.18) game.mouse(cx * 18, cy * 14); break;
+    i.up ||= ay < -0.55 || b(12); i.down ||= ay > 0.55 || b(13); i.jump ||= b(0); i.g1 ||= b(2); i.g2 ||= b(3); i.g3 ||= b(1); i.flow ||= b(5); i.exit ||= b(4); i.e ||= b(4); i.leave ||= b(9); i.a1 ||= b(6); i.a2 ||= b(7); i.skip ||= b(8); if (game.race.on) { i.hop ||= b(4) || b(1); i.exit = i.e = false; } i.look ||= b(11); const cx = p.axes[2] || 0, cy = p.axes[3] || 0; if (Math.hypot(cx, cy) > 0.18) game.mouse(cx * 18, cy * 14); break;
   }
-  for (const k of ['jump', 'g1', 'g2', 'g3', 'flow', 'exit', 'skip', 'a1', 'a2']) if (tap.has('t_' + k)) i[k] = true;
+  for (const k of ['jump', 'g1', 'g2', 'g3', 'flow', 'exit', 'hop', 'a1', 'a2']) if (tap.has('t_' + k)) i[k] = true;
   tap.clear(); return i;
 }
 // сенсор: левая половина = джойстик, справа кнопки
@@ -110,27 +116,31 @@ const cv = renderer.domElement; let pausedAt = 0, noLock = false; document.addEv
 
 // ---------- экраны ----------
 let screen = 'menu', paused = false, panel = null, card = 0;
-const board = () => BOARDS.find((b) => b.id === view) || BOARDS[0], owned = (b) => dev() || save.boards.includes(b.id), rider = () => RIDERS.find((r) => r.id === save.rider) || RIDERS[0], spot = () => SPOTS.find((s) => s.id === save.spot) || SPOTS[0], open = (s) => level() >= s.lvl;
+const board = () => (view === 'own' && save.career.bd ? shop.board() : BOARDS.find((b) => b.id === view) || BOARDS[0]), owned = (b) => b.own || dev() || save.boards.includes(b.id), rider = () => RIDERS.find((r) => r.id === save.rider) || RIDERS[0], spot = () => SPOTS.find((s) => s.id === save.spot) || SPOTS[0], open = (s) => level() >= s.lvl;
 let view = save.board; // доску можно рассмотреть и до покупки
 const next = () => BOARDS.find((b) => !save.boards.includes(b.id));
-function rack() { game.beach.setBoards(BOARDS.filter(owned).map((b) => b.id), view, dev() ? BOARDS[3] : owned(board()) ? next() : board()); }
+function rack() { game.beach.setBoards([...(save.career.bd ? [shop.board()] : []), ...BOARDS.filter(owned).map((b) => b.id)], board().id, dev() ? BOARDS[3] : owned(board()) ? next() : board()); }
 function show(s) { screen = s; if (s !== 'play' && document.pointerLockElement) document.exitPointerLock(); paused = false; document.body.dataset.screen = s; $('#pause').hidden = true; if (s !== 'menu') openPanel(null); }
 function shore() { game.auto = false; game.lvl = level(); game.start(spot(), 'menu', board(), rider()); rack(); $('#wipe').className = $('#legend').className = $('#tip').className = ''; ui.live(null); resize(); }
 function menu() { show('menu'); shore(); renderMenu(); store(); }
-function openPanel(p) { panel = p; document.body.dataset.panel = p || ''; for (const x of document.querySelectorAll('#panel section')) x.hidden = x.dataset.p !== p; $('#panel').hidden = !p; $('#panel').scrollTop = 0; game.beach.focus = p || 'home'; if (p) renderMenu(); }
+function openPanel(p) { panel = p; document.body.dataset.panel = p || ''; for (const x of document.querySelectorAll('#panel section')) x.hidden = x.dataset.p !== p; $('#panel').hidden = !p; $('#panel').scrollTop = 0; game.beach.focus = p || 'home'; if (p === 'forge') { const had = save.career.bd; void shop.board(); if (view !== 'own' || !had) { useOwn(); } shop.render(); } if (p) renderMenu(); }
+function useOwn() { void shop.board(); view = save.board = 'own'; store(); game.setLook(board(), rider()); rack(); }
 // с пляжа в воду: серфер хватает доску и бежит, потом карточка с фактом
 function play(quick) {
-  const s = spot(), b = owned(board()) ? board() : BOARDS.find((x) => x.id === save.board && owned(x)) || BOARDS[0]; if (!open(s)) { openPanel('place'); return; } if (game.beach.running) return; view = b.id; audio.start(); audio.mute(save.sound); audio.music = save.music; lock(); openPanel(null); if (document.activeElement) document.activeElement.blur();
+  const s = spot(), b = owned(board()) ? board() : BOARDS.find((x) => x.id === save.board && owned(x)) || BOARDS[0]; if (!open(s)) { openPanel('place'); return; } if (game.beach.running) return; view = b.own ? 'own' : b.id; audio.start(); audio.mute(save.sound); audio.music = save.music; lock(); openPanel(null); if (document.activeElement) document.activeElement.blur();
   if (screen === 'menu' && quick !== true && !s.world) { rack(); game.setLook(b, rider()); document.body.dataset.panel = 'run'; game.beach.run(); return; } launch(b);
 }
 function launch(b = board()) {
   if (game.life.left) { while (game.life.pump()); warm(); }
   const s = spot(), m = s.trial ? 'trial' : s.legends || s.world ? 'free' : save.mode; show('play'); document.body.dataset.panel = ''; game.auto = false; game.lvl = level(); game.start(s, m, b, rider()); hintI = save.seen ? 99 : 0; hintT = 0; for (const k of ['#hint', '#wipe', '#trick', '#toast', '#wave', '#legend', '#tip']) $(k).className = ''; $('#time').hidden = m === 'free'; $('#table').hidden = m !== 'contest'; resize(); ui.kit(game.kit); mapOn(false); ui.talk(null); document.body.classList.toggle('world', !!s.world); $('#fade').style.opacity = 0; $('#fade').style.background = ''; if (s.world) { card = 0; $('#fact').hidden = true; lock(); if (!save.world.met) { save.world.met = true; store(); setTimeout(() => ui.toast('WASD идти, мышь смотреть, Shift бежать, E говорить, Tab карта'), 900); } } else { ui.goal(''); ui.announce(s.name); factCard(); }
 }
+// ---------- состязание ----------
+function race(ev) { audio.start(); audio.mute(save.sound); audio.music = save.music; lock(); openPanel(null); if (document.activeElement) document.activeElement.blur(); show('play'); document.body.dataset.panel = ''; game.auto = false; game.lvl = 99; nowEv = ev; audio.tune(ev.kind === 'lesson' ? 'sea' : ev.track === 'ninth' ? 'last' : ev.kind === 'boss' ? 'boss' : 'race'); game.start(raceSpot(ev), 'race', ev.board || board(), rider()); for (const k of ['#hint', '#wipe', '#trick', '#toast', '#wave', '#legend', '#tip', '#ann']) $(k).className = ''; $('#time').hidden = true; $('#table').hidden = true; $('#fact').hidden = true; card = 0; mapOn(false); ui.talk(null); ui.goal(''); document.body.classList.remove('world'); $('#fade').style.opacity = 0; resize(); rh.open(ev); game.race.el.prime(); if (!window.__dbg.hold) { chill = 3; $('#fade').style.opacity = 1; } }
+let nowEv = null; function endRace(res) { rh.close(); audio.tune('sea'); const e = nowEv; nowEv = null; menu(); club.done(res, e || {}); if (club.view === 'res') game.beach.focus = 'rider'; }
 function factCard() { const f = FACTS[save.fact++ % FACTS.length]; tipI = save.fact; store(); $('#fact b').textContent = f[0]; $('#fact p').textContent = f[1]; const s = spot(); $('#fact').style.setProperty('--a', s.c.mid); $('#fact').style.setProperty('--b', s.c.deep); $('#fact').hidden = false; card = 7.5; }
 function mapOn(on) { $('#map').hidden = !on; if (on) game.world.drawMap($('#map canvas')); }
 function dropCard() { if (!card) return; card = 0; $('#fact').hidden = true; down.clear(); tap.clear(); lock(); }
-function pause(p) { if (!p && $('#pause').hidden) return; paused = p; pausedAt = performance.now(); $('#pause').hidden = !p; if (p) { if (document.pointerLockElement) document.exitPointerLock(); } else if (screen === 'play') lock(); audio.pause(p); down.clear(); tap.clear(); if (p) $('#resume').focus({ preventScroll: true }); }
+function pause(p) { if (!p && $('#pause').hidden) return; paused = p; pausedAt = performance.now(); $('#pause').hidden = !p; $('#quit').textContent = nowEv ? (nowEv.id === 'les' ? 'Пропустить урок' : 'Сойти с трассы') : 'Выйти на берег'; if (p) { if (document.pointerLockElement) document.exitPointerLock(); } else if (screen === 'play') lock(); audio.pause(p); down.clear(); tap.clear(); if (p) $('#resume').focus({ preventScroll: true }); }
 const clock = (t) => `${t / 60 | 0}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 function finish(quit) {
   const s = spot(), g = game, contest = g.mode === 'contest' && !quit, trial = g.mode === 'trial', done = trial && !quit, time = g.clock, falls = g.falls || 0; if (trial) { const pts = Math.round(g.score); g.waves.push(pts); g.best.wave = pts; g.score = 0; addXP(pts); } else if (g.ride) g.endWave(); g.falls = 0; const T = g.table(), place = T.findIndex((q) => q.me) + 1, prev = save.best[s.id] || 0, rec = g.best.wave > prev, bonus = contest && g.total > 0 ? [0, 60, 30, 15, 0][place] : done ? 25 : 0;
@@ -146,7 +156,7 @@ function labels() { document.querySelectorAll('.snd').forEach((b) => (b.innerHTM
 
 // портреты снимаются с самих моделей
 const faces = {};
-const NPCF = {}; function npcFace(who) { const k = { 'Ома': 'oma', 'Тик': 'tik', 'Рэй': 'ray' }[who]; if (!k) return null; if (!NPCF[k]) { const n = game.world.npc[k]; portraits([{ id: k, suit2: n.d.suit2, rig: n.rig, pose: 'stand', near: 1.55 }], NPCF); } return NPCF[k]; }
+function npcFace(who) { const k = { 'Ома': 'oma', 'Тик': 'tik', 'Рэй': 'ray' }[who]; return k ? `pic/${k}.jpg` : null; }
 function kitCard(kt) { const d = el('div', 'kit'), id = kt.id; d.style.setProperty('--c', kt.col); for (const [ic, k, s] of kt.card) { const r = el('div'); r.innerHTML = icon(ic); const p = el('p'); p.innerHTML = key(k); p.append(s); r.append(p); d.append(r); } void id; return d; }
 // фон карточки: мягкие тропические сумерки, размытые огни и пальмы, у каждого свой оттенок
 const duskC = document.createElement('canvas'); let duskT = null;
@@ -158,7 +168,7 @@ function duskCard(r) {
 function portraits(list = RIDERS, out = faces) {
   const N = 360, rt = new THREE.WebGLRenderTarget(N, N, { samples: 4, type: THREE.HalfFloatType }), sc = new THREE.Scene(), c = new THREE.PerspectiveCamera(26, 1, 0.1, 20), k = new THREE.DirectionalLight(0xffe6c4, 3.0), rim = new THREE.DirectionalLight(0x8fd0ff, 4.2), px = new Uint16Array(N * N * 4), cvs = document.createElement('canvas'), x = cvs.getContext('2d'); sc.add(new THREE.HemisphereLight(0xd8ecff, 0x8a6a52, 0.9), k, k.target, rim, rim.target); if (scene.environment) { sc.environment = scene.environment; sc.environmentIntensity = 0.9; } cvs.width = cvs.height = N;
   for (const r of list) {
-    if (!r.rig) game.setLook(BOARDS[0], r); const rig = r.rig || game.rig, home = rig.group.parent; sc.add(rig.group); sc.background = duskCard(r); rig.reset(); for (let i = 0; i < 90; i++) rig.update(0.03, r.pose || 'shaka', {}); sc.updateMatrixWorld(true); const h = rig.head.getWorldPosition(new THREE.Vector3()), f = new THREE.Vector3(0, 0, -1).applyQuaternion(rig.head.getWorldQuaternion(new THREE.Quaternion())); f.y = 0; f.normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.5); c.position.copy(h).addScaledVector(f, r.near || 2.25); c.position.y += 0.12; c.lookAt(h.x, h.y - 0.07, h.z); k.position.copy(h).addScaledVector(f, 3).add(new THREE.Vector3(1.4, 2.4, 0)); k.target.position.copy(h); rim.target.position.copy(h); rim.position.copy(h).addScaledVector(f, -2.4).add(new THREE.Vector3(-1.6, 1.5, 0));
+    if (!r.rig) game.setLook(BOARDS[0], r); const rig = r.rig || game.rig, home = rig.group.parent; sc.add(rig.group); sc.background = duskCard(r); rig.reset(); for (let i = 0; i < 90; i++) rig.update(0.03, r.pose || 'shaka', {}); sc.updateMatrixWorld(true); const h = rig.head.getWorldPosition(new THREE.Vector3()), f = new THREE.Vector3(0, 0, -1).applyQuaternion(rig.head.getWorldQuaternion(new THREE.Quaternion())); f.y = 0; f.normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), r.side ?? 0.5); k.intensity = r.key || 3; c.position.copy(h).addScaledVector(f, r.near || 2.25); c.position.y += 0.12; c.lookAt(h.x, h.y - 0.07, h.z); k.position.copy(h).addScaledVector(f, 3).add(new THREE.Vector3(1.4, 2.4, 0)); k.target.position.copy(h); rim.target.position.copy(h); rim.position.copy(h).addScaledVector(f, -2.4).add(new THREE.Vector3(-1.6, 1.5, 0));
     renderer.setRenderTarget(rt); renderer.render(sc, c); renderer.readRenderTargetPixels(rt, 0, 0, N, N, px); const im = x.createImageData(N, N); for (let j = 0; j < N; j++) for (let i = 0; i < N * 4; i++) { const v = px[(N - 1 - j) * N * 4 + i]; im.data[j * N * 4 + i] = i % 4 === 3 ? 255 : 255 * Math.pow(Math.min(1, THREE.DataUtils.fromHalfFloat(v)), 1 / 2.2); } x.putImageData(im, 0, 0); out[r.id] = cvs.toDataURL('image/jpeg', 0.92); home.add(rig.group);
   }
   renderer.setRenderTarget(null); rt.dispose();
@@ -171,15 +181,15 @@ function renderMenu() {
     b.append(el('i'), el('span', '', q.name), el('small', '', !open(q) ? `уровень ${q.lvl}` : q.trial ? (save.times[q.id] ? clock(save.times[q.id]) : 'испытание') : q.legends ? `${save.legends.length} из 8` : q.world ? `островов: ${save.world.seen.length} из 6` : `${Math.round(q.H * 0.5)}–${Math.round(Math.min(62, q.H * 1.9))} м` + (save.wins[q.id] ? ', победа' : ''))); b.setAttribute('aria-pressed', q.id === save.spot); b.onclick = () => { save.spot = q.id; store(); shore(); game.beach.focus = panel || 'home'; renderMenu(); }; S.append(b);
   }
   $('#spotTag').textContent = s.tag + (save.best[s.id] ? `. Рекорд: ${fmt(save.best[s.id])}` : '');
-  const b = board(), own = owned(b); $('#bName').textContent = b.name; $('#bPerk').textContent = b.perk; $('#bNo').textContent = `${BOARDS.indexOf(b) + 1} из ${BOARDS.length}`;
+  const b = board(), own = owned(b); $('#bName').textContent = b.name; $('#bPerk').textContent = b.perk; $('#bNo').textContent = b.own ? 'Своя' : `${BOARDS.indexOf(b) + 1} из ${BOARDS.length}`;
   for (const [k] of UP) $('#st-' + k).style.width = Math.max(8, Math.min(100, (b[k] * (1 + UP.find((q) => q[0] === k)[2] * save.up[k]) - 0.72) / 0.62 * 100)) + '%';
   const buy = $('#buy'); buy.hidden = own; buy.textContent = save.stars >= b.price ? `Доточить и забрать за ${b.price}` : `Нужно ${b.price} звёзд, у тебя ${save.stars}`; buy.disabled = save.stars < b.price; document.querySelectorAll('.wallet').forEach((w) => (w.textContent = fmt(save.stars)));
   rackUi(); const Rr = $('#riders'); Rr.innerHTML = ''; for (const r of RIDERS) { const x = el('button', r.id === save.rider ? 'sel' : ''), im = el('img'); if (faces[r.id]) im.src = faces[r.id]; im.alt = ''; const t = el('div'); const kt = KITS[save.world.gift[r.id] || r.kit]; t.append(el('span', '', r.name), el('small', '', `${save.world.gift[r.id] ? kt.name : r.kind}. ${r.line}`)); x.append(im, t); if (kt && r.id === save.rider) x.append(kitCard(kt)); x.setAttribute('aria-pressed', r.id === save.rider); x.onclick = () => { save.rider = r.id; game.setLook(board(), rider()); renderMenu(); store(); }; Rr.append(x); }
-  $('#mRider').textContent = rider().name; $('#mBoard').textContent = board().name; $('#mPlace').textContent = s.name; $('#mGrow').textContent = `уровень ${lv.l}`;
+  $('#mRider').textContent = rider().name; $('#mBoard').textContent = board().name; $('#mPlace').textContent = s.name; $('#mGrow').textContent = ''; $('#mNine').textContent = club.rank(); $('#bNine').hidden = save.career.tut < 6; $('#go').textContent = club.label(); $('#toGrow').textContent = `Уровень ${lv.l}: трюки и навыки`;
   $('#lvN').textContent = lv.l; $('#lvBar').style.width = lv.xp / lv.need * 100 + '%'; $('#lvTxt').textContent = `до уровня ${lv.l + 1}: ${fmt(lv.need - lv.xp)}`;
   const K = $('#skills'); K.innerHTML = ''; for (const [k, l, n, key] of SKILLS) { const li = el('li', level() >= l ? 'has' : ''); li.append(el('b', '', n), el('span', '', level() >= l ? key : `уровень ${l}`)); K.append(li); void k; }
   const U = $('#ups'); U.innerHTML = ''; for (const [k, n] of UP) { const v = save.up[k], x = el('button'), pips = el('i'); for (let i = 0; i < 5; i++) pips.append(el('u', i < v ? 'on' : '')); x.append(el('b', '', n), pips, el('span', '', v >= 5 ? 'максимум' : `${upCost(v)} звёзд`)); x.disabled = v >= 5 || (!dev() && save.stars < upCost(v)); x.onclick = () => { if (v >= 5) return; if (!dev()) save.stars -= upCost(v); save.up[k]++; store(); audio.start(); audio.ring(); renderMenu(); }; U.append(x); }
-  $('#devRow').hidden = !local; $('#dev').checked = save.dev; $('#modes').hidden = !!(s.trial || s.legends || s.world); $('#go').textContent = can ? (s.world ? 'Играть' : 'В воду') : `Нужен уровень ${s.lvl}`; $('#go').disabled = !can;
+  $('#devRow').hidden = !local; $('#dev').checked = save.dev; $('#modes').hidden = !!(s.trial || s.legends || s.world); $('#goSea').textContent = can ? (s.world ? 'На остров' : 'В воду') : `Нужен уровень ${s.lvl}`; $('#goSea').disabled = !can;
   document.querySelectorAll('#modes button').forEach((x) => { x.classList.toggle('sel', x.dataset.m === save.mode); x.setAttribute('aria-pressed', x.dataset.m === save.mode); });
   labels();
 }
@@ -192,14 +202,14 @@ $('#prev').onclick = () => turn(-1); $('#next').onclick = () => turn(1);
 $('#buy').onclick = () => { const b = board(); if (save.stars < b.price || owned(b)) return; save.stars -= b.price; save.boards.push(b.id); audio.start(); audio.ring(); pick(b.id); };
 $('#dev').onchange = (e) => { save.dev = e.target.checked; if (!owned(board())) view = save.board = save.boards[0]; store(); game.lvl = level(); rack(); renderMenu(); };
 document.querySelectorAll('#modes button').forEach((x) => (x.onclick = () => { save.mode = x.dataset.m; store(); renderMenu(); }));
-document.querySelectorAll('#list [data-p]').forEach((x) => (x.onclick = () => openPanel(x.dataset.p))); $('#close').onclick = () => openPanel(null); $('#fact').onclick = dropCard;
-$('#go').onclick = play; $('#again').onclick = () => play(true); $('#toMenu').onclick = menu; $('#resume').onclick = () => pause(false); $('#restart').onclick = () => { pause(false); play(true); }; $('#quit').onclick = () => { pause(false); finish(true); }; $('#pbtn').onclick = () => pause(true);
+document.querySelectorAll('#list [data-p]').forEach((x) => (x.onclick = () => openPanel(x.dataset.p))); document.querySelectorAll('#panel [data-go]').forEach((x) => (x.onclick = () => openPanel(x.dataset.go))); $('#list [data-c=nine]').onclick = () => { audio.start(); club.ladder(); }; $('#list [data-c=album]').onclick = () => club.album(); $('#close').onclick = () => openPanel(null); $('#fact').onclick = dropCard;
+$('#go').onclick = () => club.go(); $('#goSea').onclick = () => play(); $('#again').onclick = () => play(true); $('#toMenu').onclick = menu; $('#resume').onclick = () => pause(false); $('#restart').onclick = () => { pause(false); if (nowEv) race(nowEv); else play(true); }; $('#quit').onclick = () => { pause(false); if (nowEv) endRace(null); else finish(true); }; $('#pbtn').onclick = () => pause(true);
 $('#how').onclick = () => { $('#help').showModal(); }; $('#helpClose').onclick = () => $('#help').close(); $('#how2').onclick = () => $('#help').showModal();
 document.querySelectorAll('.snd').forEach((b) => (b.onclick = toggleSound)); document.querySelectorAll('.mus').forEach((b) => (b.onclick = () => { save.music = !save.music; audio.music = save.music; store(); labels(); }));
 // оглядываемся мышкой, доску можно выбрать прямо в песке
-const at = new THREE.Vector3(), nearBoard = (e) => { if (screen !== 'menu' || (panel && panel !== 'board')) return null; let best = null, bd = 46; for (const s of game.beach.slots) { at.copy(s.H.position); at.z += game.beach.G.position.z; at.project(cam); const d = Math.abs((at.x + 1) / 2 * innerWidth - e.clientX) + Math.max(0, Math.abs((1 - at.y) / 2 * innerHeight - e.clientY) - innerHeight * 0.16); if (d < bd) { bd = d; best = s.id; } } return best; };
+const at = new THREE.Vector3(), nearBoard = (e) => { if (screen !== 'menu' || (panel && panel !== 'board' && panel !== 'forge') || club.busy || document.body.classList.contains('ob')) return null; let best = null, bd = 46; for (const s of game.beach.slots) { at.copy(s.H.position); at.z += game.beach.G.position.z; at.project(cam); const d = Math.abs((at.x + 1) / 2 * innerWidth - e.clientX) + Math.max(0, Math.abs((1 - at.y) / 2 * innerHeight - e.clientY) - innerHeight * 0.16); if (d < bd) { bd = d; best = s.id; } } return best; };
 addEventListener('pointermove', (e) => { if (screen !== 'menu') return; game.beach.look(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); cv.style.cursor = e.target === cv && nearBoard(e) ? 'pointer' : ''; });
-cv.addEventListener('click', (e) => { const id = nearBoard(e); if (id) { pick(id); if (panel !== 'board') openPanel('board'); } else if (panel && screen === 'menu') openPanel(null); });
+cv.addEventListener('click', (e) => { const id = nearBoard(e); if (id) { pick(id); openPanel(id === 'own' ? 'forge' : 'board'); } else if (panel && screen === 'menu' && !document.body.classList.contains('ob')) openPanel(null); });
 
 // ---------- подсказки первого выхода ----------
 const S = (g, ...k) => k.includes(g.r.state), HINTS = isTouch ? [
@@ -218,37 +228,51 @@ function moveHint(dt, g) { // подсказка приёмов живёт, по
 }
 let clk = '', hin = '', mapT = 0, last = performance.now(), sdt = 1 / 60, avg = 16, slowT = 0, fastT = 0, shown = 0, tabT = 0;
 function hud(dt) {
+  if (game.race.on) { rh.update(dt); if ((annT -= dt) < 0) $('#ann').className = ''; if ((trickT -= dt) < 0) $('#trick').className = ''; if ((toastT -= dt) < 0) $('#toast').className = ''; return; }
   const g = game, r = g.r, sea = r.state === 'sea', H = $('#hud'); H.dataset.s = g.ride ? 'ride' : r.state; shown += (g.score - shown) * Math.min(1, dt * 10); if (g.score < shown) shown = g.score; $('#score').textContent = fmt(shown); $('#mult').textContent = '×' + g.mult; $('#mult').style.setProperty('--k', Math.max(0, g.comboT / 6)); $('#mult').classList.toggle('hot', g.mult >= 5); $('#mult').classList.toggle('one', g.mult <= 1);
   if (g.mode === 'trial') { $('#time').textContent = `${clock(g.clock)}, ${Math.max(0, Math.round(g.goal - r.x))} м`; $('#time').classList.remove('low'); }
   { const q = $('#qte'), on = !!r.qte; q.hidden = !on; if (on) q.style.setProperty('--f', Math.max(0, r.qte.t / r.qte.T)); const rail = g.ride && r.mode === 'rail' && r.railT > 1; $('#bal').hidden = !rail; if (rail) $('#bal').style.setProperty('--x', Math.max(-1, Math.min(1, -r.bal))); }
   { const n = g.nv, on = !g.open && r.state === 'sea' && r.idle > 4 && n && n.eta > 7 && g.warp < 2 && legT <= 0; tipT -= dt; if (on && tipT < 0) { const f = FACTS[tipI++ % FACTS.length]; $('#tip b').textContent = f[0]; $('#tip p').textContent = f[1]; tipT = 16; } $('#tip').className = on ? 'on' : ''; if ((legT -= dt) < 0) $('#legend').className = ''; }
   if (g.mode === 'contest') { const t = Math.ceil(g.time); $('#time').textContent = clock(t); $('#time').classList.toggle('low', t <= 20); if ((tabT -= dt) < 0) { tabT = 0.5; const O = $('#table'); O.innerHTML = ''; for (const q of g.table()) { const li = el('li', q.me ? 'me' : ''); li.append(el('span', '', q.name + (q.ride ? ' едет' : '')), el('b', '', fmt(q.s))); O.append(li); } } } $('#cnt').textContent = g.stars;
   $('#vig').style.opacity = g.danger || 0; document.body.classList.toggle('inflow', g.flowT > 0);
-  if (sea) { const n = g.nv, eta = n ? n.eta : 99, calm = r.idle > 5 && eta > 16; H.classList.toggle('calm', calm); $('#stam').style.setProperty('--f', r.stam); $('#stam').style.opacity = r.stam < 0.98 ? 1 : 0; const go = !!g.can; $('#prompt').classList.toggle('go', go); $('#ptxt').textContent = go ? (g.can.foam ? (isTouch ? 'ВЫПРЫГИВАЙ!' : 'ПРОБЕЛ: ВЫПРЫГНУТЬ ИЗ ПЕНЫ') : `${isTouch ? 'ВСТАТЬ' : 'ПРОБЕЛ: ВСТАТЬ'}, ВЫСОТА ${Math.max(1, Math.round(r.pos.y))} М`) : r.arm > 0 ? 'Готов. Встанешь сам, как только волна поднимет' : !n ? 'Тихо. Сет ещё далеко' : g.warp > 1 ? 'Время летит' : `Волна ${Math.round(n.w.H0)} м через ${Math.max(0, Math.round(eta))} с`; $('#arrow').style.opacity = !go && n && n.dist > 45 ? 1 : 0; if (n) $('#arrow').style.transform = `rotate(${n.rel}rad)`; $('#skip').hidden = !(n && n.eta > 9); $('#jet').hidden = !g.far; }
+  if (sea) { const n = g.nv, eta = n ? n.eta : 99, calm = r.idle > 5 && eta > 16; H.classList.toggle('calm', calm); $('#stam').style.setProperty('--f', r.stam); $('#stam').style.opacity = r.stam < 0.98 ? 1 : 0; const go = !!g.can; $('#prompt').classList.toggle('go', go); $('#ptxt').textContent = go ? (g.can.foam ? (isTouch ? 'ВЫПРЫГИВАЙ!' : 'ПРОБЕЛ: ВЫПРЫГНУТЬ ИЗ ПЕНЫ') : `${isTouch ? 'ВСТАТЬ' : 'ПРОБЕЛ: ВСТАТЬ'}, ВЫСОТА ${Math.max(1, Math.round(r.pos.y))} М`) : r.arm > 0 ? 'Готов. Встанешь сам, как только волна поднимет' : !n ? 'Тихо. Сет ещё далеко' : g.warp > 1 ? 'Время летит' : `Волна ${Math.round(n.w.H0)} м через ${Math.max(0, Math.round(eta))} с`; $('#arrow').style.opacity = !go && n && n.dist > 45 ? 1 : 0; if (n) $('#arrow').style.transform = `rotate(${n.rel}rad)`; $('#jet').hidden = !g.far; }
   acts.update(dt, g, g.input || {}); moveHint(dt, g);
   if (g.open) { const W = g.world, t = W.target(), mk = $('#mark'), P = $('#prompt'); { const c = W.scn.env.clock(); if (c !== clk) { clk = c; const h = +c.split(':')[0]; $('#clock').innerHTML = icon(h > 5 && h < 20 ? 'sun' : 'moon') + c; } } $('#breath').hidden = r.state !== 'dive'; breath(W.breath); $('#eprompt').hidden = !W.hint; if (W.hint && trickT > 0) trickT = 0; if (W.hint && W.hint !== hin) { hin = W.hint; $('#eprompt').innerHTML = isTouch ? '' : key('E'); $('#eprompt').append(W.hint); }
-    P.classList.toggle('foot', r.state === 'foot' || r.state === 'dive'); if (r.state === 'sea' && !g.can && !(r.arm > 0) && !g.nv) { $('#ptxt').textContent = sea ? (W.res > 0.985 ? 'Море слушает. ПРОБЕЛ: позвать' : W.res >= 0.25 ? 'ПРОБЕЛ: позвать волну. Держи курс, она растёт' : r.sp > 1.5 ? (W.align > 0.75 ? 'Дрожь близко, держи курс' : 'Где круги чаще, туда и плыви') : 'Плыви и слушай воду') : ''; $('#arrow').style.opacity = 0; } gauge(W.res, g.t); $('#res').hidden = !(r.state === 'sea' && !g.nv); $('#jet').hidden = true; if (!g.nv) $('#skip').hidden = true;
+    P.classList.toggle('foot', r.state === 'foot' || r.state === 'dive'); if (r.state === 'sea' && !g.can && !(r.arm > 0) && !g.nv) { $('#ptxt').textContent = sea ? (W.res > 0.985 ? 'Море слушает. ПРОБЕЛ: позвать' : W.res >= 0.25 ? 'ПРОБЕЛ: позвать волну. Держи курс, она растёт' : r.sp > 1.5 ? (W.align > 0.75 ? 'Дрожь близко, держи курс' : 'Где круги чаще, туда и плыви') : 'Плыви и слушай воду') : ''; $('#arrow').style.opacity = 0; } gauge(W.res, g.t); $('#res').hidden = !(r.state === 'sea' && !g.nv); $('#jet').hidden = true;
     if (t) { at.set(lx(t.x, t.z), t.y, lz(t.x, t.z)); const d = at.distanceTo(r.pos); at.project(cam); let x = at.x, y = at.y; const back = at.z > 1; if (back) { x = x > 0 ? -9 : 9; y = 0.1; } const w = innerWidth, h = innerHeight, m = Math.max(Math.abs(x) / 0.92, Math.abs(y) / 0.78); if (back || m > 1) { x /= Math.max(m, 0.01); y /= Math.max(m, 0.01); } mk.hidden = d < 4 || !!W.dlg; mk.style.transform = `translate(${((x + 1) / 2 * w).toFixed(1)}px,${((1 - y) / 2 * h).toFixed(1)}px) translate(-50%,-100%)`; mk.className = back || Math.abs(x) > 0.915 ? (x < 0 ? 'l' : 'r') : ''; mk.textContent = `${W.toName()}, ${Math.round(d)} м`; } else mk.hidden = true;
     const R = W.ray; if (R.on && !R.wait && g.ride && g.w === R.w) { const d = Math.round(r.x - R.r.x); $('#time').hidden = false; $('#time').textContent = d >= 0 ? `Рэй позади на ${d} м` : `Рэй впереди на ${-d} м`; } else if (g.w && g.w.got != null) { $('#time').hidden = false; $('#time').textContent = `Кольца ${g.w.got} из 5`; } else $('#time').hidden = true; if (!$('#map').hidden && (mapT -= dt) < 0) { mapT = 0.2; W.drawMap($('#map canvas')); }
   } else { for (const q of ['#mark', '#eprompt', '#breath', '#res']) $(q).hidden = true; $('#clock').textContent = clk = ''; $('#prompt').classList.remove('foot'); }
   if ((annT -= dt) < 0) $('#ann').className = ''; if ((trickT -= dt) < 0) $('#trick').className = ''; if ((toastT -= dt) < 0) $('#toast').className = ''; if ((waveT -= dt) < 0) $('#wave').className = ''; if (waveT < 0.3 && line.length) { const L = line; line = []; for (const [f, ...a] of L) ui[f](...a); } hints(dt);
 }
+// первый показ модели дорогой: видеокарта дособирает шейдер и грузит сетку. Показываем всё гоночное один раз под затемнением
+function firstDraw() {
+  game.beatRing(); const R = game.race, L = [...R.el.parts(), ...(R.rocks || []), R.gate, game.ringM, ...(R.side ? R.side.all || [] : [])].filter(Boolean), was = [];
+  for (const o of L) o.traverse((m) => { was.push([m, m.visible, m.frustumCulled]); m.visible = true; m.frustumCulled = false; }); draw(); for (const [m, v, c] of was) { m.visible = v; m.frustumCulled = c; }
+  const lod = []; scene.traverse((o) => { if (o.userData.lod && o.children[0]) lod.push(o); }); const seen = new Set(); for (const o of lod) { const q = o.userData.lod[0], m = o.children[0]; if (seen.has(q)) continue; seen.add(q); const w = [m.geometry, o.visible, m.frustumCulled]; m.geometry = q; o.visible = true; m.frustumCulled = false; draw(); m.geometry = w[0]; o.visible = w[1]; m.frustumCulled = w[2]; }
+  draw();
+}
+let chill = 0; // через сколько кадров после старта гонки готовить шейдеры: лампы пляжа к этому времени погасли
 function loop(now) {
   requestAnimationFrame(loop); const rawDt = Math.max(0, now - last); last = now; if (paused || window.__dbg.hold) return;
   // шаг сглаживаем: одиночный долгий кадр не дёргает картинку
   const real = Math.min(0.05, rawDt / 1000); sdt += (real - sdt) * (Math.abs(real - sdt) > 0.012 ? 0.5 : 0.12); const dt = sdt;
-  if (screen === 'play') { if (card) { card -= real; $('#fact').style.setProperty('--f', Math.max(0, card / 7.5)); if (card <= 0) { card = 0.01; dropCard(); } return; } game.step(dt, input()); if (screen === 'play') hud(dt); }
-  else { game.step(dt, { steer: 0 }); if (screen === 'menu') { if (game.beach.running) { const t = game.beach.runT(); $('#fade').style.opacity = Math.max(0, Math.min(1, (t - 2.1) / 0.35)); if (t > 2.5) { launch(); $('#fade').style.opacity = 0; draw(); return; } } } const k = panel || screen === 'end' ? 1 : 0; if (Math.abs(shK - k) > 0.001) { shK += (k - shK) * (1 - Math.exp(-7 * dt)); if (Math.abs(shK - k) < 0.004) shK = k; shift(); } }
-  draw();
+  if (screen === 'play') { if (card) { card -= real; $('#fact').style.setProperty('--f', Math.max(0, card / 7.5)); if (card <= 0) { card = 0.01; dropCard(); } return; } game.step(dt, input()); if (pend) { const q = pend; pend = null; endRace(q); } else if (screen === 'play') hud(dt); }
+  else { game.step(dt, { steer: 0 }); if (screen === 'menu') { if (game.beach.running) { const t = game.beach.runT(); $('#fade').style.opacity = Math.max(0, Math.min(1, (t - 2.1) / 0.35)); if (t > 2.5) { launch(); $('#fade').style.opacity = 0; draw(); return; } } } const k = panel || screen === 'end' || club.view === 'res' ? 1 : 0; if (Math.abs(shK - k) > 0.001) { shK += (k - shK) * (1 - Math.exp(-7 * dt)); if (Math.abs(shK - k) < 0.004) shK = k; shift(); } }
+  draw(); if (chill && --chill === 0) { try { warm(); firstDraw(); } finally { $('#fade').style.opacity = 0; last = performance.now(); } }
   // чёткость подстраивается под видеокарту, но никогда не падает ниже честного пикселя
   if (rawDt < 200) { avg = avg * 0.96 + rawDt * 0.04; slowT = avg > 21 ? slowT + dt : 0; if (slowT > 1.5 && px > pxLow) { px = Math.max(pxLow, px * 0.86); slowT = 0; avg = 17; resize(); } }
 }
-$('#jet').onclick = () => game.lineupGo(); { const b = $('#skip'); b.addEventListener('pointerdown', () => (touch.skip = true)); for (const v of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(v, () => (touch.skip = false)); }
+$('#jet').onclick = () => game.lineupGo();
 addEventListener('resize', resize); document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play' && !paused) pause(true); });
 const marks = window.__marks = [];
-window.__dbg = { dropCard, launch, openPanel, addXP, levelOf, portraits, faces, BOARDS, SPOTS, RIDERS, hold: false, hud, renderer, play, menu, save, CONTEST, scn, cam, draw, frame(n, inp, dt = 1 / 60) { for (let i = 0; i < n; i++) game.step(dt, { steer: 0, ...inp }); draw(); } };
+for (const k in FOES) rh.faces[k] = `pic/${k}.jpg`;
+const shop = createWorkshop({ save, store, audio, show: (b) => { game.setLook(b, rider()); rack(); $('#mBoard').textContent = b.name; }, has: (k, v) => club.has(k, v), lock: (k, v) => club.lock(k, v) });
+const club = createClub({ save, store, audio, race, openPanel, faces, addXP, tc: rh.tc, touch: isTouch, useOwn, home() { openPanel(null); document.body.classList.remove('ob'); renderMenu(); } });
+window.__dbg = { club, shop, useOwn, endRace, dropCard, launch, race, FOES, openPanel, addXP, levelOf, portraits, faces, BOARDS, SPOTS, RIDERS, hold: false, hud, renderer, play, menu, save, CONTEST, scn, cam, draw, frame(n, inp, dt = 1 / 60) { for (let i = 0; i < n; i++) game.step(dt, { steer: 0, ...inp }); draw(); } };
 marks.push(['сцена', performance.now() - T0]); portraits([rider()]); marks.push(['герой', performance.now() - T0]);
-function warm() { const hid = []; cam.layers.enableAll(); scene.traverse((o) => { if (!o.visible) { hid.push(o); o.visible = true; } }); renderer.compile(scene, cam); hid.forEach((o) => (o.visible = false)); }
+function warm() { // шейдер зависит от числа горящих ламп: лампы спрятанных мест гасим, иначе готовится не тот вариант
+  const hid = [], lamps = []; cam.layers.enableAll(); scene.traverse((o) => { if (o.isLight && o.visible) for (let q = o.parent; q; q = q.parent) if (!q.visible) { lamps.push(o); break; } }); for (const o of lamps) o.visible = false;
+  scene.traverse((o) => { if (!o.visible && !o.isLight) { hid.push(o); o.visible = true; } }); renderer.setRenderTarget(post.rt); renderer.compile(scene, cam); renderer.setRenderTarget(null); hid.forEach((o) => (o.visible = false)); lamps.forEach((o) => (o.visible = true)); }
 warm(); // шейдеры готовим заранее, чтобы первый трюк не подвисал
 menu(); draw(); $('#load').hidden = true; window.__load = performance.now() - T0; requestAnimationFrame(loop);
 // остальные портреты лепятся по одному, пока открыто меню: игра не ждёт их

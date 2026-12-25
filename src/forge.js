@@ -1,0 +1,24 @@
+// Мастерская: доска из размеров и материалов. Числа выводятся из геометрии, случайных прибавок нет.
+import { PAINTS } from './paint.js';
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+export const SHAPES = {
+  short: { name: 'Шорт', len: 1.95, w: 0.27, th: 1, line: 'Ровная во всём' }, fish: { name: 'Фиш', len: 1.78, w: 0.30, th: 1.1, line: 'Широкая, живая в поворотах', add: [-0.01, 0.05, 0, 0] },
+  long: { name: 'Лонг', len: 2.6, w: 0.31, th: 1.1, line: 'Длинная линия, спокойная вода', add: [0.02, -0.04, -0.03, 0.08] }, gun: { name: 'Ган', len: 2.2, w: 0.255, th: 0.95, line: 'Острый нос для больших валов', add: [0.05, -0.02, -0.02, -0.02] },
+  square: { name: 'Плоскарь', len: 1.72, w: 0.29, th: 1, line: 'Плоский нос, лёгкий вылет', add: [-0.02, 0.02, 0.07, -0.02] }, needle: { name: 'Игла', len: 2.05, w: 0.245, th: 0.85, line: 'Режет воду, не прощает ошибок', add: [0.07, 0.04, 0, -0.08] },
+};
+export const TAILS = { squash: ['Скруглённый', [0, 0, 0, 0]], pin: ['Острый', [0.02, -0.02, -0.04, 0.02]], swallow: ['Ласточка', [-0.02, 0.04, 0.01, -0.01]], square: ['Прямой', [0, -0.04, 0.04, 0]] };
+export const FINS = { 1: ['Один киль', [0.02, -0.04, 0, 0]], 2: ['Два', [0.03, 0.02, -0.02, -0.06]], 3: ['Три', [0, 0, 0, 0]], 4: ['Четыре, огненные', [0.01, 0.02, 0, -0.04]] };
+export const MATS = { glass: ['Вулканическое стекло', [0.01, 0.02, 0.02, 0], 'не теряет ход на подъёме'], wood: ['Дерево', [-0.02, 0, -0.02, 0.06], 'мягко гасит ошибки'], foam: ['Пена', [-0.03, 0, 0.03, 0.03], 'прощает падения'], carbon: ['Карбон', [0.02, 0.01, 0, -0.05], 'быстро набирает ход'] };
+export const LIM = { len: [1.6, 2.9], w: [0.24, 0.34], th: [0.8, 1.3] };
+export const KEYS = ['sp', 'tu', 'pop', 'st'];
+export const fresh = (o = {}) => ({ shape: 'short', len: 1.95, w: 0.27, th: 1, tail: 'squash', fins: 3, mat: 'wood', art: 'stripe', c: ['#f4e3c1', '#ff5a3c', '#12808c'], name: 'Моя', ...o });
+export function stats(d) {
+  const S = SHAPES[d.shape] || SHAPES.short, L = (d.len - 2.25) / 0.65, W = (d.w - 0.29) / 0.05, T = (d.th - 1.05) / 0.25, v = [1.02, 1.02, 1.02, 1.0], add = (a, k = 1) => a.forEach((q, i) => (v[i] += q * k));
+  add([0.03, -0.07, -0.02, 0.03], L); add([-0.02, -0.02, 0.03, 0.05], W); add([0.01, -0.03, 0.02, -0.01], T); if (S.add) add(S.add); add((TAILS[d.tail] || TAILS.squash)[1]); add((FINS[d.fins] || FINS[3])[1]); add((MATS[d.mat] || MATS.wood)[1]); return v.map((q) => clamp(q, 0.86, 1.18));
+}
+// как доска ведёт себя на большом валу и сколько прощает: словами, из тех же чисел
+export function word(d) { const [sp, tu, pop, st] = stats(d), o = []; o.push(sp > 1.06 ? 'быстрая на прямой' : sp < 0.98 ? 'неспешная' : 'ровный ход'); o.push(tu > 1.07 ? 'вёрткая' : tu < 0.97 ? 'тяжёлая в повороте' : 'послушная'); if (pop > 1.06) o.push('высоко прыгает'); o.push(st > 1.08 ? 'прощает ошибки' : st < 0.95 ? 'строгая' : 'устойчивая'); if (d.len > 2.15) o.push('спокойна на больших валах'); return o.join(', '); }
+let n = 0;
+// доска в виде, который понимают игра и makeBoard
+export function forge(d) { const [sp, tu, pop, st] = stats(d); return { id: 'own' + (++n), own: true, d, name: d.name || 'Моя', price: 0, sp, tu, pop, st, perk: word(d), len: d.len, w: d.w, th: d.th, shape: d.shape, tail: d.tail, fins: d.fins, mat: d.mat, trail: d.c[1], ice9: d.mat === 'glass', soft: d.mat === 'foam' || d.mat === 'wood' ? 1 : 0, opacity: d.mat === 'glass' ? 0.9 : 0 }; }
+export const ARTS = Object.fromEntries(Object.entries(PAINTS).map(([k, v]) => [k, v.name]));

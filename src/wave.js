@@ -29,15 +29,18 @@ export function amb(x, z) { const X = wx(x, z), Z = wz(x, z); let h = 0; for (co
 
 export function makeWave({ H, speed, hol, tl, T, xp, rnd = Math.random, tubes = [], ramps = [] }) {
   const c = speed * 0.68;
-  return { H0: H, speed, c, hol, tl, T, xp, L: speed * 36, Zend: c * 38, A1: 7 + rnd() * 8, p1: rnd() * 6.28, A2: 2 + rnd() * 2.5, p2: rnd() * 6.28, tubes, ramps, curl: xp - 45, cv: speed * 0.97, brk: 0, grow: 0, amp: 1, Z: -1e4, Ef: 3 * H + 20, Eb: 4 * H };
+  return { H0: H, speed, c, hol, tl, T, xp, L: speed * 36, Zend: c * 38, A1: 7 + rnd() * 8, p1: rnd() * 6.28, A2: 2 + rnd() * 2.5, p2: rnd() * 6.28, tubes, ramps, curl: xp - 45, cv: speed * 0.97, flo: 0, seg: null, shf: null, brk: 0, grow: 0, amp: 1, Z: -1e4, Ef: 3 * H + 20, Eb: 4 * H };
 }
 export function stepWave(w, dt) {
   w.Z = w.c * (sea.t - w.T); w.grow = ss(-(w.gz || 150), -8, w.Z); w.amp = 1 - ss(w.Zend, w.Zend + (w.fade || 120), w.Z);
   if (w.Z > -4 || w.go) { w.brk = Math.min(1, w.brk + dt / 2.4); w.curl += w.cv * dt; }
-  if (land.at) shoal(w);
+  if (land.at && !w.seg) shoal(w);
 }
-export const bend = (w, x) => { const d = x - w.xp; return w.A1 * Math.sin(x * 0.011 + w.p1) + w.A2 * Math.sin(x * 0.027 + w.p2) - 5e-5 * Math.min(d * d, 1e6); };
-export const env = (w, x) => ss(w.xp - 300, w.xp - 80, x) * (1 - ss(w.xp + w.L, w.xp + w.L + 220, x));
+// shf: повороты трассы [сдвиг, начало, конец]
+const shift = (w, x) => { let z = 0; for (const s of w.shf) z += s[0] * ss(s[1], s[2], x); return z; };
+export const bend = (w, x) => { const d = x - w.xp; return (w.shf ? shift(w, x) : 0) + w.A1 * Math.sin(x * 0.011 + w.p1) + w.A2 * Math.sin(x * 0.027 + w.p2) - 5e-5 * Math.min(d * d, 1e6); };
+// seg: вал живёт только на отрезке [x0, x1], по краям гаснет
+export const env = (w, x) => w.seg ? ss(w.seg[0], w.seg[0] + 100, x) * (1 - ss(w.seg[1] - 110, w.seg[1], x)) : ss(w.xp - 300, w.xp - 80, x) * (1 - ss(w.xp + w.L, w.xp + w.L + 220, x));
 
 // параметры сечения в точке x
 export function col(w, x, c = {}) {
@@ -45,7 +48,7 @@ export function col(w, x, c = {}) {
   for (const s of w.tubes) ts = Math.max(ts, ss(s.x0, s.x0 + 18, x) * (1 - ss(s.x1 - 16, s.x1, x)));
   for (const s of w.ramps) { const t = (x - s.x0) / (s.x1 - s.x0); if (t > 0 && t < 1) r = Math.max(r, Math.sin(Math.PI * t) ** 2); }
   ts *= w.brk; r *= w.brk;
-  const S = w.H0 / 10, sh = Math.max(1 - ss(14 * S, 130, d), ts, r), st = Math.max(1 - ss(6 * S, 95, d), ts, r), E = env(w, x) * w.amp * dmAt(w, x), left = ss(w.xp - 170, w.xp - 60, x), g = w.grow;
+  const S = w.H0 / 10, sh = Math.max(1 - ss(14 * S, 130, d), ts, r, w.flo), st = Math.max(1 - ss(6 * S, 95, d), ts, r, w.flo), E = env(w, x) * w.amp * dmAt(w, x), left = ss(w.xp - 170, w.xp - 60, x), g = w.grow;
   c.d = d; c.r = r; c.st = st * g; c.g = g; c.E = E; c.x = x; c.b = bend(w, x);
   c.H = w.H0 * E * mix(0.5, (mix(0.42, 1, sh) + 0.3 * r) * (1 + 0.05 * Math.sin(x * 0.031 + w.p1)), g) + 0.02;
   c.W = Math.max(c.H * mix(3.0, 1.15, c.st), 2);
@@ -56,6 +59,7 @@ export function col(w, x, c = {}) {
   return c;
 }
 
+const calm = (c) => (c.E > 0.34 ? 1 : c.E * 3); // у конца отрезка вода снова становится открытым морем
 export const wf = (v) => (v < VF ? mix(1, 0.3, ss(0, VF, v)) : v < VL ? mix(0.3, 0.1, (v - VF) / (VL - VF)) : mix(0.1, 1, ss(VL, 1, v)));
 export function prof(w, v, c, out) {
   const { H, W, h, h2, k, g } = c, cz = 0.5 * H, rz = 0.5 * H, ry = 0.47 * H; let az, ay, bz, by, qz, qy;
@@ -83,7 +87,7 @@ export function prof(w, v, c, out) {
   out.z = z; out.y = y; return out;
 }
 const _c = {}, _o = { z: 0, y: 0 };
-export function point(w, x, v, out) { prof(w, v, col(w, x, _c), _o); const z = _o.z + w.Z + _c.b; return out.set(x, _o.y + amb(x, z) * mix(1, wf(v), w.grow), z); }
+export function point(w, x, v, out) { prof(w, v, col(w, x, _c), _o); const z = _o.z + w.Z + _c.b; return out.set(x, _o.y + amb(x, z) * mix(1, wf(v), w.grow * calm(_c)), z); }
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3();
 export const newFrame = () => ({ P: new THREE.Vector3(), X: new THREE.Vector3(), V: new THREE.Vector3(), N: new THREE.Vector3(), metric: 1, c: {} });
@@ -99,18 +103,18 @@ export function frame(w, x, v, F) {
 const FV = []; for (let i = 0; i < 12; i++) FV.push(VF * i / 12); for (let i = 0; i <= 56; i++) FV.push(VF + (VL - 0.003 - VF) * i / 56);
 export function faceAt(w, x, z) {
   const c = col(w, x, {}), o = { z: 0, y: 0 }, zl = z - w.Z - c.b; let pz = Infinity, py = 0, pv = 0;
-  for (const v of FV) { prof(w, v, c, o); if (o.z <= zl) { const t = pz === Infinity ? 1 : clamp01((pz - zl) / Math.max(1e-4, pz - o.z)), V = mix(pv, v, t); return { v: V, y: mix(py, o.y, t) + amb(x, z) * mix(1, wf(V), w.grow), c, ok: true }; } pz = o.z; py = o.y; pv = v; }
+  for (const v of FV) { prof(w, v, c, o); if (o.z <= zl) { const t = pz === Infinity ? 1 : clamp01((pz - zl) / Math.max(1e-4, pz - o.z)), V = mix(pv, v, t); return { v: V, y: mix(py, o.y, t) + amb(x, z) * mix(1, wf(V), w.grow * calm(c)), c, ok: true }; } pz = o.z; py = o.y; pv = v; }
   return { v: VL - 0.02, y: c.H * 0.97, c, ok: false };
 }
 const BV = []; for (let i = 0; i <= 40; i++) BV.push(1 - (1 - VL - 0.001) * i / 40);
 // поверхность со стороны океана (спина волны и крыша козырька)
 export function backAt(w, x, z) {
   const c = col(w, x, {}), o = { z: 0, y: 0 }, zl = z - w.Z - c.b; let pz = -Infinity, py = 0, pv = 1;
-  for (const v of BV) { prof(w, v, c, o); if (o.z >= zl) { const t = pz === -Infinity ? 1 : clamp01((zl - pz) / Math.max(1e-4, o.z - pz)), V = mix(pv, v, t); return { v: V, y: mix(py, o.y, t) + amb(x, z) * mix(1, wf(V), w.grow), c, ok: true }; } pz = o.z; py = o.y; pv = v; }
+  for (const v of BV) { prof(w, v, c, o); if (o.z >= zl) { const t = pz === -Infinity ? 1 : clamp01((zl - pz) / Math.max(1e-4, o.z - pz)), V = mix(pv, v, t); return { v: V, y: mix(py, o.y, t) + amb(x, z) * mix(1, wf(V), w.grow * calm(c)), c, ok: true }; } pz = o.z; py = o.y; pv = v; }
   return { v: VL, y: -1e9, c, ok: false };
 }
 export function roofAt(w, x, z) { const c = col(w, x, _c); if (c.h < 0.35 || c.k > 0.5) return -1e9; const b = backAt(w, x, z); return b.ok && b.v < VL + 0.28 * (1 - VL) + 0.01 ? b.y : -1e9; }
-export const inBand = (w, x, z) => { const zl = z - w.Z - bend(w, x); return zl > -w.Eb && zl < w.Ef ? zl : null; };
+export const inBand = (w, x, z) => { if (w.seg && (x < w.seg[0] || x > w.seg[1])) return null; const zl = z - w.Z - bend(w, x); return zl > -w.Eb && zl < w.Ef ? zl : null; };
 
 // высота моря в точке; fromFront: считать, что мы перед гребнем
 export function seaY(x, z) {
@@ -142,10 +146,10 @@ float envF(float xp,float L,float x){return ss(xp-300.,xp-80.,x)*(1.-ss(xp+L,xp+
 export const GLSL_WAVE = /* glsl */`
 #define VF ${VF.toFixed(2)}
 #define VL ${VL.toFixed(2)}
-uniform float uH0,uCurl,uHol,uTl,uXp,uL,uGrow,uBrk,uAmp,uZ,uEf,uEb,uP1; uniform vec4 uBend;
+uniform float uH0,uCurl,uHol,uTl,uXp,uL,uGrow,uBrk,uAmp,uZ,uEf,uEb,uP1; uniform vec4 uBend; uniform vec3 uShf[3]; uniform vec2 uSeg; uniform float uFlo;
 uniform vec2 uTubes[${MAXS}]; uniform vec2 uRamps[${MAXS}]; uniform sampler2D uDM; uniform float uDx;
 float dmf(float x){float q=clamp((x-uDx)/${DS}.,0.,${DN - 1}.),i=floor(q);return mix(texelFetch(uDM,ivec2(int(i),0),0).r,texelFetch(uDM,ivec2(min(int(i)+1,${DN - 1}),0),0).r,q-i);}
-float gH,gW,gh,gh2,gk,gst,gb;
+float gH,gW,gh,gh2,gk,gst,gb,gE;
 void col(float x){
   float d=x-uCurl,ts=0.,r=0.;
   for(int i=0;i<${MAXS};i++){
@@ -153,8 +157,9 @@ void col(float x){
     float t=(x-uRamps[i].x)/(uRamps[i].y-uRamps[i].x); if(t>0.&&t<1.){float s=sin(PI*t);r=max(r,s*s);}
   }
   ts*=uBrk;r*=uBrk;
-  float S=uH0/10.,sh=max(max(1.-ss(14.*S,130.,d),ts),r); gst=max(max(1.-ss(6.*S,95.,d),ts),r)*uGrow;
-  float E=envF(uXp,uL,x)*uAmp*dmf(x),left=ss(uXp-170.,uXp-60.,x); gb=bendF(uBend,uXp,x);
+  float S=uH0/10.,sh=max(max(1.-ss(14.*S,130.,d),ts),max(r,uFlo)); gst=max(max(1.-ss(6.*S,95.,d),ts),max(r,uFlo))*uGrow;
+  float ev=uSeg.y>uSeg.x?ss(uSeg.x,uSeg.x+100.,x)*(1.-ss(uSeg.y-110.,uSeg.y,x)):envF(uXp,uL,x);
+  float E=ev*uAmp*dmf(x),left=ss(uXp-170.,uXp-60.,x); gb=bendF(uBend,uXp,x); for(int i=0;i<3;i++)if(uShf[i].x!=0.)gb+=uShf[i].x*ss(uShf[i].y,uShf[i].z,x); gE=min(E*3.,1.);
   gH=uH0*E*mix(.5,(mix(.42,1.,sh)+.3*r)*(1.+.05*sin(x*.031+uP1)),uGrow)+.02;
   gW=max(gH*mix(3.,1.15,gst),2.);
   float live=uBrk*ss(.25,.7,E);
@@ -183,5 +188,5 @@ vec2 prof(float v){
   vec2 P=mix(mix(A,B,min(gh,1.)),C,gk);
   float e=P.x/(.8*uH0); P.y=mix(gH*exp(-e*e),P.y,uGrow); return P;
 }
-vec3 wp(float x,float v){col(x);vec2 q=prof(v);float z=q.x+uZ+gb;return vec3(x,q.y+amb(vec2(x,z))*mix(1.,wf(v),uGrow),z);}
+vec3 wp(float x,float v){col(x);vec2 q=prof(v);float z=q.x+uZ+gb;return vec3(x,q.y+amb(vec2(x,z))*mix(1.,wf(v),uGrow*gE),z);}
 `;

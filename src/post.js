@@ -22,6 +22,7 @@ export function createPost(renderer, U) {
     c=mix(c,c*c*(3.-2.*c),.16);c*=1.-.20*smoothstep(.45,1.15,r);if(uU>.5)c*=1.-.34*smoothstep(.3,1.05,r);c+=(h(gl_FragCoord.xy)-.5)/255.;gl_FragColor=vec4(c,1.);}`, { t: val(rt.texture), g: val(a.texture), ry: val(ray.texture), uT: val(0), uU: U.uUnder, uA: val(1.6), uHush: U.uHush });
   const pass = (m, to) => { quad.material = m; renderer.setRenderTarget(to); renderer.render(sc, cam); }, s = new THREE.Vector3(); void fr;
   return {
+    get rt() { return rt; },
     pre, scale: 0.6,
     size(w, h) { rt.setSize(w, h); pre.setSize(Math.max(1, Math.round(w * this.scale)), Math.max(1, Math.round(h * this.scale))); for (const q of [a, b, ray]) q.setSize(Math.max(1, w >> 2), Math.max(1, h >> 2)); br.uniforms.p.value.set(1 / w, 1 / h); fin.uniforms.uA.value = w / h; U.uRes.value.set(1 / w, 1 / h); },
     render(scene, camera, t) {

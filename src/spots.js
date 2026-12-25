@@ -42,7 +42,7 @@ export const SPOTS = [
   {
     id: 'ninth', lvl: 8, name: 'Девятый вал', tag: 'Сорок два метра. Четырнадцать этажей воды идут прямо на тебя',
     H: 42, speed: 32, hol: 1, tl: 84, chop: 2.4, P: 18, mix: { stars: 1, tube: 3, ramp: 3 },
-    c: { deep: '#071a20', mid: '#1f4a50', glow: '#7fc2ac', foam: '#e6f1ef', top: '#1f2b33', hor: '#83989a', sun: '#dfe9d8', land: '#2a3b3c', rock: '#2d3838', sand: '#5a635c' },
+    c: { deep: '#03121f', mid: '#0b4a63', glow: '#35d8c4', foam: '#eef8f6', top: '#141f38', hor: '#5b7390', sun: '#ffdca6', land: '#2a3b3c', rock: '#2d3838', sand: '#5a635c' },
     sunDir: [0.55, 0.45, -0.6], fog: 0.0015, light: 1.8, amb: 1.6, storm: 1,
   },
   {
