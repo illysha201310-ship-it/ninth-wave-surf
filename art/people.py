@@ -11,6 +11,7 @@ mix = lambda a, b, t: a + (b - a) * max(0, min(1, t))
 def ss(a, b, x): t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t)
 nz = lambda p, s, o=0.: noise.noise(Vector((p[0] * s + o, p[1] * s - o, p[2] * s + o * .7)))
 MOUTH = 1.383
+TX = int(os.environ.get('TX', '1024')) # сторона карты одежды
 CAST = {
   'lio': dict(sh=0.115, head=1.24, eyes=0.78, lids=.16, chin_w=.80, shade='#e8743f', nose=.86, chin=.004, sex='male', girth=1.0, skin='#dc9a68', hair='#2fb89f', tip='#8ff0d8', eye='#2c8f7a', style='spike', suit='#ff6b3d', suit2='#ffe9c4', dark='#2a3f5f', eyek=1.08, jaw=.97),
   'nita': dict(sh=0.1, head=1.26, eyes=0.86, lids=.34, chin_w=.72, mouth=.62, shade='#d8367c', nose=.84, wide=.97, sex='female', girth=1.0, skin='#8f5a3c', hair='#3a1f3d', tip='#7c3f78', eye='#7a4630', style='braid', suit='#e8487f', suit2='#ffd27a', dark='#5b2147', eyek=1.14, jaw=.95),
@@ -129,7 +130,7 @@ def garment(ob, name, C, z0=None, z1=None, sleeve=None, collar=None, vee=None, o
     H.update(); A = None
     def cf(i, p, n):
         g = (-p.x, p.z, p.y); c = col(g, (abs(p.x) - .166) * .8 - (p.z - 1.235) * .6 if abs((abs(p.x) - .166) * .6 + (p.z - 1.235) * .8) < .105 and p.z > 1.0 else -1, n); c = c * (.93 + .16 * noise.noise(p * 38) + .05 * math.sin(p.x * 2400) * math.sin(p.z * 2400)); return (*[max(0, min(1, x)) for x in c], 1)
-    paint(hi, cf); hm = mat('h', vcol=True); H.materials.clear(); H.materials.append(hm); m = mat(f'{name}_m', rough=rough); lo.data.materials.append(m); decimate(lo, 6200); unwrap(lo, 60, .006); cn = bake(lo, hi, 'NORMAL', 512, name + '_n', .012, 6); hi.hide_render = True; ao = bake(lo, None, 'AO', 512, name + '_ao', samples=24); hi.hide_render = False; cc = bake(lo, hi, 'DIFFUSE', 512, name + '_c', .012, 6)
+    paint(hi, cf); hm = mat('h', vcol=True); H.materials.clear(); H.materials.append(hm); m = mat(f'{name}_m', rough=rough); lo.data.materials.append(m); decimate(lo, 9000); unwrap(lo, 60, .006); cn = bake(lo, hi, 'NORMAL', TX, name + '_n', .012, 6); hi.hide_render = True; ao = bake(lo, None, 'AO', TX, name + '_ao', samples=24); hi.hide_render = False; cc = bake(lo, hi, 'DIFFUSE', TX, name + '_c', .012, 6)
     a = np.array(ao.pixels[:]); c = np.array(cc.pixels[:]); k = np.repeat(.5 + .5 * a[0::4], 4); k[3::4] = 1; cc.pixels = (c * k).tolist(); cc.pack(); bpy.data.objects.remove(hi); nt = m.node_tree; b_ = nt.nodes['Principled BSDF']; t = nt.nodes.new('ShaderNodeTexImage'); t.image = cc; nt.links.new(t.outputs[0], b_.inputs['Base Color']); t = nt.nodes.new('ShaderNodeTexImage'); t.image = cn; q = nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(t.outputs[0], q.inputs[1]); nt.links.new(q.outputs[0], b_.inputs['Normal']); lo['skirt'] = skirt is not None; lo['zone'] = [z0 if z0 is not None else 0, (z1 - .045) if z1 is not None else (min(vee - .035, 1.07) if vee is not None else 1.17 if (sleeve or 0) > .1 else 1.07)]
     for x in list(lo.data.color_attributes): lo.data.color_attributes.remove(x)
     print('одежда', name, tris(lo), flush=True); return lo

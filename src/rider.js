@@ -4,11 +4,16 @@ import * as THREE from '../vendor/three.module.js';
 import { sculpt, ell, cone, torus, fn, mir, clay, field, SC } from './sculpt.js';
 import { POSES, KEYS, REST } from './poses.js';
 import { makeHuman } from './human.js';
+import { makeApe } from './ape.js';
 
 export const RIDERS = [
   { id: 'lio', body: 'human', name: 'Лио', kit: 'elastic', kind: 'Дар Упругости', fur: '#d99a6c', belly: '#f2b48a', dark: '#2a3f5f', hair: '#3fd0b4', suit: '#ff6b3d', suit2: '#ffe9c4', iris: '#2c8f7a', cut: 'spike', line: 'Тянется, как жгут. Плавать не может' },
   { id: 'nita', body: 'human', name: 'Нита', kit: 'thread', kind: 'Дар Нити', fur: '#8f5a3c', belly: '#b0714c', dark: '#5b2147', hair: '#3a1f3d', suit: '#e8487f', suit2: '#ffd27a', iris: '#7a4630', cut: 'braid', line: 'Шьёт дорогу прямо в воздухе. Плавать не может' },
   { id: 'shen', body: 'human', name: 'Шэн', kit: 'mantis', kind: 'Школа Богомола', fur: '#e3b088', belly: '#f3c8a4', dark: '#23422f', hair: '#1c1a20', suit: '#6fae3c', suit2: '#f6e7b8', iris: '#5a3a20', cut: 'knot', line: 'Без дара. Зато ныряет глубже всех' },
+  { id: 'mo', body: 'ape', model: 'mo', name: 'Мо', kind: 'Капуцин, правая рука', fur: '#6a4a32', belly: '#d8b48a', dark: '#2c1d14', suit: '#23a6b8', suit2: '#ffd94a', len: 0.026, line: 'Не говорит ни слова. Хвост говорит за него' },
+  { id: 'piksi', body: 'ape', model: 'piksi', name: 'Пикси', kind: 'Капуцин, учит трюкам', fur: '#b8824a', belly: '#f0d8b0', dark: '#4a2f1a', suit: '#8a5ac8', suit2: '#ffe05c', len: 0.028, line: 'Сначала прыгает, потом объясняет' },
+  { id: 'gvozd', body: 'ape', model: 'gvozd', name: 'Гвоздь', kind: 'Горилла, мастер досок', fur: '#3a3f4a', belly: '#8a8f98', dark: '#1c1f26', suit: '#c06a2c', suit2: '#ffe9c4', len: 0.02, line: 'Тяжёлый. Волна под ним прогибается' },
+  { id: 'baron', body: 'ape', model: 'baron', name: 'Барон', kind: 'Шимпанзе, директор', fur: '#2e2420', belly: '#a87a5c', dark: '#17110f', suit: '#28324a', suit2: '#d8a030', len: 0.02, line: 'Вышел на воду прямо с совещания' },
   { id: 'capy', name: 'Капи', kind: 'Капибара', fur: '#9a6236', belly: '#b98350', dark: '#4a2c1a', suit: '#f2503a', suit2: '#ffe9c4', line: 'Спокоен даже под обвалом' },
   { id: 'peng', name: 'Льдинка', kit: 'ice', kind: 'Пингвин, дыхание льда', fur: '#17506b', belly: '#fdf6e8', dark: '#0e2f41', suit: '#ffc02e', suit2: '#ff8a2b', line: 'Холодная голова, быстрые лапы' },
   { id: 'otter', name: 'Шторм', kind: 'Выдра', fur: '#6b4634', belly: '#e9cfae', dark: '#3a241b', suit: '#12a79b', suit2: '#ffd94a', line: 'Родилась в воде и не вылезает' },
@@ -66,7 +71,7 @@ const TORSO = {
 };
 const geoCache = {};
 export function makeRider(R) {
-  if (R.body === 'human') return makeHuman(R);
+  if (R.body === 'human') return makeHuman(R); if (R.body === 'ape') return makeApe(R);
   const G = new THREE.Group(), id = R.body || R.id, body = new THREE.Group(), head = new THREE.Group(), key = R.name; G.add(body, head);
   const skin = clay({ rough: id === 'otter' ? 0.55 : 0.8 }), std = (c, r = 0.75) => new THREE.MeshStandardMaterial({ color: c, roughness: r }), flat = clay({ rough: 0.7 }), M = { white: std('#ffffff', 0.25), black: std('#0a0a0c', 0.12) };
   const C = geoCache[key] ||= {}, geo = (n, f) => { if (!C[n]) { SC.key = id + n; C[n] = f(); SC.key = null; } return C[n]; }, add = (g, m, p = G) => { const o = new THREE.Mesh(g, m); o.castShadow = true; p.add(o); return o; };
@@ -117,10 +122,10 @@ export function makeRider(R) {
   return {
     group: G, head, hit(v) { compV += v; },
     // lean: наклон тела в поворот (к -z отрицательный), tilt: где настоящий верх относительно доски
-    reset() { look = 0.8; roll = 0; }, update(dt, pose, { lean = 0, tiltZ = 0, tiltX = 0, deck = 0, wind = 0, stroke = null, turn = 0, run = null } = {}) {
+    reset() { look = 0.8; roll = 0; }, update(dt, pose, { lean = 0, tiltZ = 0, tiltX = 0, deck = 0, wind = 0, stroke = null, turn = 0, run = null, add = null, mix = null, look: lk9 = null } = {}) {
       t += dt; const T = POSES[pose] || POSES.ride, k = 1 - Math.exp(-dt * (pose === 'fall' ? 7 : 11));
-      for (const n of KEYS) { const a = T[n] || REST[n]; cur[n].x += (a[0] - cur[n].x) * k; cur[n].y += (a[1] - cur[n].y) * k; cur[n].z += (a[2] - cur[n].z) * k; }
-      look += ((T.look ?? 0.75) + turn - look) * k; roll += ((T.roll || 0) - roll) * k; sup += ((T.sup || 0) - sup) * k; blink -= dt; if (blink < 0) blink = 1.6 + Math.random() * 3.5; const bl = blink < 0.14 ? 1 : 0; for (const l of lids) { const w = bl ? -1.25 : sup > 0.5 ? l.userData.o - 0.3 : l.userData.o; l.rotation.x += (w - l.rotation.x) * Math.min(1, dt * 26); } const up1 = 1 + roll / 1.571;
+      for (const n of KEYS) { let a = T[n] || REST[n]; if (mix && mix.length) { a = [...a]; for (const [n9, w9] of mix) { const b9 = POSES[n9][n] || REST[n]; for (let i = 0; i < 3; i++) a[i] += (b9[i] - a[i]) * w9; } } cur[n].x += (a[0] - cur[n].x) * k; cur[n].y += (a[1] - cur[n].y) * k; cur[n].z += (a[2] - cur[n].z) * k; }
+      look += ((lk9 ?? (T.look ?? 0.75) + turn) - look) * k; roll += ((T.roll || 0) - roll) * k; sup += ((T.sup || 0) - sup) * k; blink -= dt; if (blink < 0) blink = 1.6 + Math.random() * 3.5; const bl = blink < 0.14 ? 1 : 0; for (const l of lids) { const w = bl ? -1.25 : sup > 0.5 ? l.userData.o - 0.3 : l.userData.o; l.rotation.x += (w - l.rotation.x) * Math.min(1, dt * 26); } const up1 = 1 + roll / 1.571;
       compV += (-comp * 160 - compV * 15) * dt; comp += compV * dt; comp = Math.max(-0.2, Math.min(0.5, comp));
       const br = Math.sin(t * 3.1) * 0.008;
       for (const n of KEYS) {
@@ -130,6 +135,7 @@ export function makeRider(R) {
       P.hF.y += Math.sin(t * 5.3) * 0.025; P.hB.y += Math.sin(t * 4.6 + 1) * 0.03;
       if (stroke !== null) for (const [n, s] of [['hF', 1], ['hB', -1]]) { const a = stroke + (s > 0 ? 0 : Math.PI); P[n].set(0.42 + 0.5 * Math.cos(a), deck + 0.04 + (Math.sin(a) > 0 ? 0.34 : 0.3) * Math.sin(a), s * (0.4 + 0.05 * Math.sin(a))); }
       if (run !== null) { const c = Math.cos(run), q = Math.sin(run); P.pel.y += Math.abs(q) * 0.06; P.ch.y += Math.abs(q) * 0.06; P.fF.set(0.42 * c, 0.06 + 0.3 * Math.max(0, -q), 0.1); P.fB.set(-0.42 * c, 0.06 + 0.3 * Math.max(0, q), -0.1); P.hF.set(0.1 - 0.4 * c, 0.78, 0.3); P.hB.set(0.1 + 0.1 * c, 0.62, -0.36); }
+      if (add) for (const n of KEYS) P[n].add(add[n]);
       up.subVectors(P.ch, P.pel); const sl = up.length(); up.normalize();
       body.position.copy(P.pel).lerp(P.ch, 0.56); body.quaternion.setFromUnitVectors(Y, up).multiply(q0.setFromAxisAngle(Y, roll)); side.set(1, 0, 0).applyQuaternion(body.quaternion); if (Math.abs(roll) < 0.4) side.set(1, 0, 0); body.scale.y = 0.72 + 0.68 * Math.min(0.5, Math.max(0.3, sl));
       chest.copy(P.ch).addScaledVector(up, 0.05);

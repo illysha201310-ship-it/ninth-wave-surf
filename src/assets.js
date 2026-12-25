@@ -14,7 +14,7 @@ const bytes = (b64) => { const s = atob(b64), a = new Uint8Array(s.length); for 
 const again = async (f, n = 4) => { try { return await f(); } catch (e) { if (!n) throw e; await new Promise((r) => setTimeout(r, 500 * (5 - n))); return again(f, n - 1); } };
 export function model(k) { // {имя узла: mesh}
   return wait[k] ||= (async () => {
-    await again(() => script(k)); const b = bytes(window.__A[k]); delete window.__A[k]; await MeshoptDecoder.ready; const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder); const g = await L.parseAsync(b.buffer, ''), out = { extras: {} }; g.scene.updateMatrixWorld(true);
+    await again(() => script(k)); const d9 = window.__A[k], b = bytes(d9.glb || d9); delete window.__A[k]; await MeshoptDecoder.ready; const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder); const g = await L.parseAsync(b.buffer, ''), out = { extras: {} }; if (d9.rig) out.rig = d9.rig; g.scene.updateMatrixWorld(true);
     g.scene.traverse((o) => { Object.assign(out.extras, o.userData); if (o.isMesh) { const n = o.name || o.parent.name; if (!o.isSkinnedMesh && !(o.matrixWorld.equals(new THREE.Matrix4()))) { o.geometry = o.geometry.clone(); for (const q of ['position', 'normal']) { const a = o.geometry.attributes[q], f = new Float32Array(a.count * 3), v = new THREE.Vector3(); for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); f.set([v.x, v.y, v.z], i * 3); } o.geometry.setAttribute(q, new THREE.BufferAttribute(f, 3)); } o.geometry.applyMatrix4(o.matrixWorld); } out[n] = o; } });
     return LIB[k] = out;
   })();

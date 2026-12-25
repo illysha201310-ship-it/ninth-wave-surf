@@ -21,7 +21,8 @@ export const MAP = 3072, GLSL_HM = `uniform sampler2D uHM; float hm(vec2 w){vec2
 // как волна чувствует дно: множитель высоты вдоль гребня, общий для физики и картинки
 export const DN = 128, DS = 8;
 function shoal(w) { const c = w.cx ?? w.curl, x0 = Math.round(c / DS) * DS - DN * DS / 2, D = (w.dm ||= new Float32Array(DN)); w.dx0 = x0; for (let i = 0; i < DN; i++) { const x = x0 + i * DS, z = w.Z + bend(w, x), d = Math.min(depthAt(x, z), depthAt(x, z + w.H0 * 0.7 + 4), depthAt(x, z - w.H0 * 0.5)); D[i] = ss(0.2, 2.5 + w.H0 * 0.3, d); } for (let k = 0; k < 2; k++) { let p = D[0]; for (let i = 1; i < DN - 1; i++) { const v = (p + 2 * D[i] + D[i + 1]) / 4; p = D[i]; D[i] = v; } } }
-const dmAt = (w, x) => { if (!w.dm) return 1; const q = Math.max(0, Math.min(DN - 1.001, (x - w.dx0) / DS)), i = q | 0; return w.dm[i] + (w.dm[i + 1] - w.dm[i]) * (q - i); };
+const prAt = (p, A, x) => { const q = Math.max(0, Math.min(p.n - 1.001, (x - p.x0) / 8)), i = q | 0; return A[i] + (A[i + 1] - A[i]) * (q - i); }; // w.pr: профиль арены (arena.js)
+const dmAt = (w, x) => { if (w.pr) return prAt(w.pr, w.pr.h, x); if (!w.dm) return 1; const q = Math.max(0, Math.min(DN - 1.001, (x - w.dx0) / DS)), i = q | 0; return w.dm[i] + (w.dm[i + 1] - w.dm[i]) * (q - i); };
 
 // зыбь открытого моря: направление, длина, высота
 const AMB = [[0.12, 0.99, 96, 0.62], [-0.5, 0.86, 47, 0.27], [0.75, 0.66, 23, 0.12], [-0.25, 0.97, 11.5, 0.05]].map(([x, z, l, a], i) => { const k = 2 * Math.PI / l; return [x * k, z * k, Math.sqrt(9.8 * k) * 0.8, a, i * 1.7]; });
@@ -38,7 +39,7 @@ export function stepWave(w, dt) {
 }
 // shf: повороты трассы [сдвиг, начало, конец]
 const shift = (w, x) => { let z = 0; for (const s of w.shf) z += s[0] * ss(s[1], s[2], x); return z; };
-export const bend = (w, x) => { const d = x - w.xp; return (w.shf ? shift(w, x) : 0) + w.A1 * Math.sin(x * 0.011 + w.p1) + w.A2 * Math.sin(x * 0.027 + w.p2) - 5e-5 * Math.min(d * d, 1e6); };
+export const bend = (w, x) => { const d = x - w.xp; return (w.shf ? shift(w, x) : 0) + (w.pr ? prAt(w.pr, w.pr.dz, x) : 0) + w.A1 * Math.sin(x * 0.011 + w.p1) + w.A2 * Math.sin(x * 0.027 + w.p2) - 5e-5 * Math.min(d * d, 1e6); };
 // seg: вал живёт только на отрезке [x0, x1], по краям гаснет
 export const env = (w, x) => w.seg ? ss(w.seg[0], w.seg[0] + 100, x) * (1 - ss(w.seg[1] - 110, w.seg[1], x)) : ss(w.xp - 300, w.xp - 80, x) * (1 - ss(w.xp + w.L, w.xp + w.L + 220, x));
 
@@ -48,7 +49,7 @@ export function col(w, x, c = {}) {
   for (const s of w.tubes) ts = Math.max(ts, ss(s.x0, s.x0 + 18, x) * (1 - ss(s.x1 - 16, s.x1, x)));
   for (const s of w.ramps) { const t = (x - s.x0) / (s.x1 - s.x0); if (t > 0 && t < 1) r = Math.max(r, Math.sin(Math.PI * t) ** 2); }
   ts *= w.brk; r *= w.brk;
-  const S = w.H0 / 10, sh = Math.max(1 - ss(14 * S, 130, d), ts, r, w.flo), st = Math.max(1 - ss(6 * S, 95, d), ts, r, w.flo), E = env(w, x) * w.amp * dmAt(w, x), left = ss(w.xp - 170, w.xp - 60, x), g = w.grow;
+  const S = w.H0 / 10, fl = w.pr ? prAt(w.pr, w.pr.st, x) : w.flo, sh = Math.max(1 - ss(14 * S, 130, d), ts, r, fl), st = Math.max(1 - ss(6 * S, 95, d), ts, r, fl), E = env(w, x) * w.amp * dmAt(w, x), left = ss(w.xp - 170, w.xp - 60, x), g = w.grow;
   c.d = d; c.r = r; c.st = st * g; c.g = g; c.E = E; c.x = x; c.b = bend(w, x);
   c.H = w.H0 * E * mix(0.5, (mix(0.42, 1, sh) + 0.3 * r) * (1 + 0.05 * Math.sin(x * 0.031 + w.p1)), g) + 0.02;
   c.W = Math.max(c.H * mix(3.0, 1.15, c.st), 2);
@@ -118,7 +119,7 @@ export const inBand = (w, x, z) => { if (w.seg && (x < w.seg[0] || x > w.seg[1])
 
 // высота моря в точке; fromFront: считать, что мы перед гребнем
 export function seaY(x, z) {
-  for (const w of sea.waves) { const zl = inBand(w, x, z); if (zl === null) continue; const f = faceAt(w, x, z), b = backAt(w, x, z); if (f.ok && b.ok) return f.c.h > 0.3 ? f.y : Math.min(f.y, b.y) > f.y - 0.5 ? f.y : Math.min(f.y, b.y); return f.ok ? f.y : b.y; }
+  for (const w of sea.waves) { const zl = inBand(w, x, z); if (zl === null) continue; const f = faceAt(w, x, z), b = backAt(w, x, z); if (f.ok && b.ok) return f.c.h > 0.3 ? f.y : Math.min(f.y, b.y) > f.y - 0.5 ? f.y : Math.min(f.y, b.y); return f.ok ? f.y : b.ok ? b.y : amb(x, z); }
   return amb(x, z);
 }
 // точка внутри воды? Луч вверх: нечётное число пересечений = вода
@@ -147,8 +148,9 @@ export const GLSL_WAVE = /* glsl */`
 #define VF ${VF.toFixed(2)}
 #define VL ${VL.toFixed(2)}
 uniform float uH0,uCurl,uHol,uTl,uXp,uL,uGrow,uBrk,uAmp,uZ,uEf,uEb,uP1; uniform vec4 uBend; uniform vec3 uShf[3]; uniform vec2 uSeg; uniform float uFlo;
-uniform vec2 uTubes[${MAXS}]; uniform vec2 uRamps[${MAXS}]; uniform sampler2D uDM; uniform float uDx;
-float dmf(float x){float q=clamp((x-uDx)/${DS}.,0.,${DN - 1}.),i=floor(q);return mix(texelFetch(uDM,ivec2(int(i),0),0).r,texelFetch(uDM,ivec2(min(int(i)+1,${DN - 1}),0),0).r,q-i);}
+uniform vec2 uTubes[${MAXS}]; uniform vec2 uRamps[${MAXS}]; uniform sampler2D uDM; uniform vec3 uDx; uniform int uRow;
+// r рост, g крутизна (меньше нуля: взять uFlo), b сдвиг вбок
+vec4 dmf(float x){float q=clamp((x-uDx.x)/uDx.y,0.,${DN - 1}.),i=floor(q);return mix(texelFetch(uDM,ivec2(int(i),uRow),0),texelFetch(uDM,ivec2(min(int(i)+1,${DN - 1}),uRow),0),q-i);}
 float gH,gW,gh,gh2,gk,gst,gb,gE;
 void col(float x){
   float d=x-uCurl,ts=0.,r=0.;
@@ -156,10 +158,10 @@ void col(float x){
     ts=max(ts,ss(uTubes[i].x,uTubes[i].x+18.,x)*(1.-ss(uTubes[i].y-16.,uTubes[i].y,x)));
     float t=(x-uRamps[i].x)/(uRamps[i].y-uRamps[i].x); if(t>0.&&t<1.){float s=sin(PI*t);r=max(r,s*s);}
   }
-  ts*=uBrk;r*=uBrk;
-  float S=uH0/10.,sh=max(max(1.-ss(14.*S,130.,d),ts),max(r,uFlo)); gst=max(max(1.-ss(6.*S,95.,d),ts),max(r,uFlo))*uGrow;
+  ts*=uBrk;r*=uBrk; vec4 D=dmf(x); float fl=D.g<0.?uFlo:D.g;
+  float S=uH0/10.,sh=max(max(1.-ss(14.*S,130.,d),ts),max(r,fl)); gst=max(max(1.-ss(6.*S,95.,d),ts),max(r,fl))*uGrow;
   float ev=uSeg.y>uSeg.x?ss(uSeg.x,uSeg.x+100.,x)*(1.-ss(uSeg.y-110.,uSeg.y,x)):envF(uXp,uL,x);
-  float E=ev*uAmp*dmf(x),left=ss(uXp-170.,uXp-60.,x); gb=bendF(uBend,uXp,x); for(int i=0;i<3;i++)if(uShf[i].x!=0.)gb+=uShf[i].x*ss(uShf[i].y,uShf[i].z,x); gE=min(E*3.,1.);
+  float E=ev*uAmp*D.r,left=ss(uXp-170.,uXp-60.,x); gb=bendF(uBend,uXp,x)+D.b; for(int i=0;i<3;i++)if(uShf[i].x!=0.)gb+=uShf[i].x*ss(uShf[i].y,uShf[i].z,x); gE=min(E*3.,1.);
   gH=uH0*E*mix(.5,(mix(.42,1.,sh)+.3*r)*(1.+.05*sin(x*.031+uP1)),uGrow)+.02;
   gW=max(gH*mix(3.,1.15,gst),2.);
   float live=uBrk*ss(.25,.7,E);

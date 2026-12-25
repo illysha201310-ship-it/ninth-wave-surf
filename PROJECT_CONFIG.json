@@ -1,6 +1,6 @@
 {
   "name": "Девятый вал",
-  "version": "6",
+  "version": "7",
   "updated": "2026-12-25",
   "engine": "three.js r188 (vendor/), WebGL2",
   "entry": "src/main.js",

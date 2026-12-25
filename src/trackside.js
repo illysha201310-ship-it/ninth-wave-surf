@@ -6,13 +6,13 @@ import { bend, amb } from './wave.js';
 
 // клык: камень, торчащий из волны. Настоящая скала, сжатая кверху и наклонённая; низ уходит под воду
 let FANG = null;
-export function makeFang(i) {
+export function makeFang(i, own) { // own: свой материал, чтобы камень мог раскалиться один
   FANG ||= [LIB.namaqualand_cliff_02.drone_rock_02_LOD0_L1, LIB.coast_land_rocks_03.coast_land_rocks_03_L1].map((s, k) => {
     const q = s.geometry.clone(), p = q.attributes.position, A = new Float32Array(p.count * 3); q.computeBoundingBox(); const b = q.boundingBox, z = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
     for (let j = 0; j < p.count; j++) { const y = (p.getY(j) - b.min.y) / z.y, t = (k ? 1.9 : 1.7) * (1.12 - 0.72 * y ** 0.8); A[j * 3] = (p.getX(j) - c.x) / z.x * 2 * t + y * y * 0.7; A[j * 3 + 1] = y * (k ? 3.9 : 4.6) - 0.9; A[j * 3 + 2] = (p.getZ(j) - c.z) / z.z * 2 * t; }
     q.setAttribute('position', new THREE.BufferAttribute(A, 3)); q.computeVertexNormals(); q.computeBoundingSphere(); const m = pbr(s.material, { wet: 1, paint: 'float rn=texture2D(uN,vWP.xz*.05+vWP.y*.03).r;diffuseColor.rgb*=.75+.5*rn;' }); m.color.setRGB(1.7, 1.6, 1.5); return [q, m];
   });
-  const [q, m] = FANG[i % 2], M = new THREE.Mesh(q, m); M.rotation.y = i * 1.3; const G = new THREE.Group(); G.add(M); return G;
+  const [q, m0] = FANG[i % 2]; let m = m0; if (own) { m = m0.clone(); m.onBeforeCompile = m0.onBeforeCompile; m.customProgramCacheKey = m0.customProgramCacheKey; } const M = new THREE.Mesh(q, m); M.rotation.y = i * 1.3; const G = new THREE.Group(); G.add(M); G.userData.mt = own ? m : null; return G;
 }
 
 const PI = Math.PI, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -43,7 +43,7 @@ export function createTrackside(g) {
   return {
     // расставить берега под трассу: внешняя кромка справа, стена слева, арки над живым валом
     build(R0) {
-      this.clear(); run = R0; const T = R0.T, th = KIT[T.def.theme] || KIT.bay; if (g.spot.cave || !th.set.length) return; G.visible = true; const c = new THREE.Color(th.col); MC.color.copy(c); MK.color.copy(c); SM.color.copy(c).multiplyScalar(0.9); let s = 11 + T.def.run.length * 7; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647), W = th.set.reduce((a, q) => a + q[1], 0), pick = () => { let k = R() * W; for (const [n, w] of th.set) if ((k -= w) < 0) return n; return th.set[0][0]; };
+      this.clear(); run = R0; const T = R0.T, th = KIT[T.def.theme] || KIT.bay; if (g.spot.cave || !th.set.length) return; G.visible = true; const c = new THREE.Color(th.col); MC.color.copy(c); MK.color.copy(c); SM.color.copy(c).multiplyScalar(0.9); let s = 11 + Math.round(T.len / 40); const R = () => ((s = (s * 16807) % 2147483647) / 2147483647), W = th.set.reduce((a, q) => a + q[1], 0), pick = () => { let k = R() * W; for (const [n, w] of th.set) if ((k -= w) < 0) return n; return th.set[0][0]; };
       const live = (lane, x) => R0.waves.some((w) => w.lane === lane && x > w.seg[0] - 60 && x < w.seg[1] + 60), put = (o, x, z, k = 1) => { o.userData.x = x; o.userData.z = z; o.userData.k = k; if (o.userData.r && !o.userData.dry) { const f = mesh(fg, foam, o); f.scale.setScalar(o.userData.r * 1.5); f.renderOrder = 1; f.layers.set(1); o.userData.foam = f; } G.add(o); L.push(o); return o; }, gap = T.gap;
       for (let x = 60; x < T.len + 500; x += 62 + R() * 60) { const o = make[pick()](R), r = o.userData.r, near = live(-1, x) ? gap * 1.55 : gap * 0.62; put(o, x, near + r * 0.8 + R() * 46); if (R() < 0.75) { const q = make[pick()](R), n2 = live(1, x) ? gap * 1.6 : gap * 0.8; put(q, x + 30 * R(), -(n2 + q.userData.r * 0.9 + 8 + R() * 60)); } }
       for (let i = 0; i < th.arch; i++) { const x = T.len * (0.26 + 0.6 * (i + 0.3 * R()) / th.arch), w = R0.waves.filter((q) => x > q.seg[0] + 160 && x < q.seg[1] - 160).sort((a, b) => b.lane - a.lane)[i % 2 ? 0 : 0]; if (!w) continue; const o = make.arch(), H = w.H0, r = Math.max(gap * 0.5, H * 2.3); o.rotation.y = PI / 2; o.children[0].scale.set(r, r * 0.95, r); o.userData.arch = true; put(o, x, -w.lane * gap - H * 0.3); }
