@@ -21,7 +21,7 @@ export function adv(r, ds, F, w) { const a = r.v; let v = a + ds / F.metric; con
 // курс прямо вниз или вверх держится почти секунду: успеваешь съехать с высокой волны, и только потом начинается полный круг
 export const notch = (th, steer) => (steer * th > 0 ? 1 - 0.82 * Math.exp(-(((Math.abs(th) - 1.22) / 0.27) ** 2)) : 1);
 // большой вал: стена длиннее, поэтому поперёк неё доска идёт во столько же раз быстрее, а вперёд заметно быстрее. Подъём занимает почти одно время на любой волне
-export const big = (w, c) => (w.pr && !w.trial9 ? clamp(c.H / 20, 1, 3.2) : 1);
+export const big = (w, c) => (w.pr && !w.trial9 ? clamp(c.H / 20, 0.6, 3.2) : 1);
 export const fwd = (k) => 1 + 0.18 * (k - 1);
 // нырок: едешь вниз по склону и копишь ход (r.dv 0…1). Внизу он ещё около секунды выносит вперёд или помогает взять следующий подъём
 export function dive(r, w, F, sn, dt) { if (!w.pr || w.trial9) { r.dv = 0; return 0; } const drop = -F.V.y * sn, t = ss(0.12, 0.42, drop); r.dv = damp(r.dv || 0, t, t > (r.dv || 0) ? 3.2 : 0.95, dt); return drop > 0 ? r.dv : 0; }
@@ -35,6 +35,6 @@ export function rideCore(r, w, F, steer, dt, o) {
   const hol = ss(0.25, 0.75, c.h), cap = 1 - 0.38 * hol; if (hol > 0 && f > cap - 0.04 && f < 1.1 && r.th > 0) { r.capT = steer > 0.5 && hol > 0.8 ? (r.capT || 0) + dt : 0; if (r.capT > 0.28 && o.loop && o.loop()) { r.capT = 0; return true; } r.th = damp(r.th, o.full && r.th > 1.6 ? Math.PI : 0, 9, dt); r.thv = Math.min(r.thv, 0); }
   const sn = Math.sin(r.th), cs = Math.cos(r.th);
   let Vt = o.base * (0.9 + 0.22 * c.st) * (w.pr ? 0.74 + 0.26 * ss(0.22, 0.62, c.E) + 0.1 * ss(1, 1.6, c.E) : 1) /* в седловине волна не толкает */ * B.sp * (1 + (o.flow || 0) * 0.2) * m.v; if (o.up) Vt *= 1.17; if (o.down) Vt *= o.drift ? 0.85 : o.full ? 0.22 : 0.6; if (o.full && cs < -0.2) Vt *= 0.72; if (o.nose) Vt *= 0.95; if (f < 0) Vt *= o.free ? 0.92 : 0.75; if (d > 90) Vt *= 0.85; if (o.tube && !o.down) Vt *= 1.08;
-  r.V += (Vt - r.V) * (o.down ? (o.full ? 1.7 : 1.2) : 0.55) * dt; const gs = -10 * F.V.y * sn * dt; const dn = dive(r, w, F, sn, dt); r.V += gs * (gs < 0 ? Math.min(m.up, B.id === 'ice' || B.ice9 ? 0.35 : 1) * (1 - 0.35 * (r.dv || 0)) : 0.85 + 0.75 * dn); r.V = clamp(r.V, o.base * (o.full ? (o.down ? 0.16 : 0.34) : 0.5), o.base * (2.1 + 0.45 * (r.dv || 0)));
+  r.V += (Vt - r.V) * (o.down ? (o.full ? 1.7 : 1.2) : 0.55) * dt; const gs = -10 * F.V.y * sn * dt; const dn = dive(r, w, F, sn, dt); r.V += gs * (gs < 0 ? Math.min(m.up, B.id === 'ice' || B.ice9 ? 0.35 : 1) * (1 - 0.35 * (r.dv || 0)) : 0.85 + 0.75 * dn); if (o.rail) { /* кант: плавная дуга разгоняет, рывок рулём на полную срывает доску и съедает ход */ const q = Math.abs(r.thv); r.V += o.base * dt * (0.24 * ss(0.3, 0.8, q) * (1 - ss(1.5, 2.1, q)) - 0.2 * ss(1.9, 2.7, q) * ss(0.7, 1.1, r.V / o.base)); } r.V = clamp(r.V, o.base * (o.full ? (o.down ? 0.16 : 0.34) : 0.5), o.base * (2.1 + 0.45 * (r.dv || 0)));
   r.x += r.V * (o.full ? (cs > 0 ? cs : cs * 0.75) : Math.max(cs, -0.1)) * dt * F.X.x * fwd(r.kz = damp(r.kz || 1, big(w, c), 3, dt)) * (1 + 0.2 * (r.dv || 0)); { const ds = r.V * sn * dt * r.kz * (1 + 0.25 * dn); r.dz9 = ds * F.V.z; adv(r, ds, F, w); } if (hol > 0 && r.v > vOf(cap) && r.v < VL + 0.05) r.v = damp(r.v, vOf(cap), 7, dt); if (r.v < VF - 0.07 && !o.free) r.v = VF - 0.07; return false;
 }

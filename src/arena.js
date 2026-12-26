@@ -31,7 +31,7 @@ export const KIND = {
 
 // трасса → направления. def.lanes: { l: ['roll', ...], m: [...], r: [...] }. Седловины у соседей стоят вразбег: рядом всегда есть живая волна
 export function buildArena(def, rnd = Math.random) {
-  const big0 = !def.solo && !def.soft, HK = def.even ? { l: 1.18, m: 1, r: 0.76, r2: 0.6 } /* свободное море: волны близкого роста */ : !big0 ? { l2: 1.24, l: 1.36, m: 1, r: 0.7, r2: 0.86 } : def.top === 'm' ? { l: 0.62, m: 1.3, r: 0.5, r2: 0.34 } : { l: 1.36, m: 0.68, r: 0.46, r2: 0.32 } /* один гигант, остальные заметно меньше */, SK = { l2: 1.05, l: 1.03, m: 1, r: 0.985, r2: 0.97 }, solo = !!def.solo, len = def.len, goal = len - 60, big = !solo && !def.soft, H = def.H * (big ? def.tall ?? 4.8 : 1), gap = 5.2 * H + 14, N = Math.ceil((len + 1500) / AS), X0 = -500, rr = rnd() * 6.28, waves = [], marks = [];
+  const big0 = !def.solo && !def.soft, HK = def.even ? { l: 1.18, m: 1, r: 0.76, r2: 0.6 } /* свободное море: волны близкого роста */ : !big0 ? { l2: 1.24, l: 1.36, m: 1, r: 0.7, r2: 0.86 } : def.top === 'm' ? (def.tall ?? 4.8) < 3 ? { l: 0.74, m: 1.3, r: 0.62, r2: 0.5 } : { l: 0.62, m: 1.3, r: 0.5, r2: 0.34 } : (def.tall ?? 4.8) < 3 ? { l: 1.36, m: 0.84, r: 0.62, r2: 0.5 } : { l: 1.36, m: 0.68, r: 0.46, r2: 0.32 } /* один гигант, остальные заметно меньше */, SK = { l2: 1.05, l: 1.03, m: 1, r: 0.985, r2: 0.97 }, solo = !!def.solo, len = def.len, goal = len - 60, big = !solo && !def.soft, H = def.H * (big ? def.tall ?? 4.8 : 1), gap = 5.2 * H + 14, N = Math.ceil((len + 1500) / AS), X0 = -500, rr = rnd() * 6.28, waves = [], marks = [];
   // ширина полосы по росту вала: гигант широкий, малые узкие и стоят плотнее. Соседи делят ложбину ровно по краю
   const keys = (solo ? ['m'] : (big ? ['l', 'm', 'r', 'r2'] : LANES)).filter((q) => def.lanes[q]), HW = (k) => (big ? 2.6 * H * HK[k] + 7 : gap / 2), off9 = {}; { const m = keys.indexOf('m'); off9.m = 0; for (let i = m - 1; i >= 0; i--) off9[keys[i]] = off9[keys[i + 1]] - HW(keys[i + 1]) - HW(keys[i]); for (let i = m + 1; i < keys.length; i++) off9[keys[i]] = off9[keys[i - 1]] + HW(keys[i - 1]) + HW(keys[i]); }
   for (const k of keys) {
@@ -61,7 +61,7 @@ export function buildArena(def, rnd = Math.random) {
       else if (q.t === 'stream') w.strm.push({ a: q.x, b: q.x + q.L, c: vOf(q.f), d: 0.105 }); else if (q.t === 'rock') w.obs.push({ x: q.x, f: q.f, r: 1, home: true }); else if (q.t === 'field') w.fld.push(q); else w.its.push(q);
     }
     // камни на воде разного размера: мелочь часто, глыбы реже
-    if (big) for (let x = 250 + rnd() * 80; x < goal - 90; x += def.even ? 230 + rnd() * 200 : 60 + rnd() * 80) w.obs.push({ x, f: 0.12 + rnd() * 0.74, r: rnd() < 0.25 ? 1.5 + rnd() * 0.6 : 0.55 + rnd() * 0.6, home: true, big: true });
+    if (big) for (let x = 250 + rnd() * 80; x < goal - 90; x += def.even ? 230 + rnd() * 200 : 60 + rnd() * 80) w.obs.push({ x, f: 0.12 + rnd() * 0.74, r: (rnd() < 0.25 ? 1.5 + rnd() * 0.6 : 0.55 + rnd() * 0.6) * clamp(h0 / 26, 0.42, 1), home: true, big: true });
     w.its.sort((p, q) => p.x - q.x); w.fld.sort((p, q) => p.x - q.x); waves.push(w);
   }
   const front = Math.max(...waves.map((w) => w.off + w.Ef)), back = Math.min(...waves.map((w) => w.off - w.Eb));

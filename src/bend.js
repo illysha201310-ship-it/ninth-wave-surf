@@ -298,7 +298,11 @@ export class Bend {
   lift(e) {
     const g = this.g, R = g.race, me = R.me, { lv } = e, A = [this.take(), this.take()]; A.forEach((q) => { if (q) { q.busy = true; q.reset(V3(0, -3, 0)); } });
     if (me.w.pr) R.shape.add(me.w, me.x + 16, 24, 0.22 + 0.1 * lv, 3.5, 0.35);
-    if (g.r.state === 'water') g.launch(g.F, true, 0.5 + 0.2 * lv, 8 + 3 * lv); else g.r.vel.y += 5 + lv * 2;
+    if (g.r.state === 'water') g.launch(g.F, true, 0.5 + 0.2 * lv, 8 + 3 * lv); else {
+      // в воздухе воде не от чего толкать: один раз за полёт она раскрывается крыльями и заново отрывает доску, скорости не складываются
+      const a = g.r.air; if (!a || a.wing) { g.ui.toast('Крылья уже раскрыты. Коснись воды'); A.forEach((q) => { if (q) { q.busy = false; q.m.visible = false; } }); return () => true; }
+      a.wing = g.t; g.r.vel.y = Math.max(g.r.vel.y, 6 + 1.5 * lv); a.t = Math.max(a.t, 0.13); if (!a.back && !a.hop) g.solve();
+    }
     g.r.inv = Math.max(g.r.inv, 1.2); me.fx.inv = Math.max(me.fx.inv, 1.2); R.boost(me, 0.1 + 0.04 * lv, 1.4); this.burst(me.pos.clone(), 70 + lv * 40, 7 + lv * 2); g.ui.toast('Волна подняла');
     return (dt) => {
       const u = e.t / 1.3; if (u >= 1) { A.forEach((q) => q && (q.busy = false, q.m.visible = false)); return true; }

@@ -15,7 +15,7 @@ export class Air {
       const L = waveOf(w, x); if (L && L.K.wind) { const k = clamp((x - L.a) / 25, 0, 1) * clamp((L.b - x) / 25, 0, 1); put(8 * k * hi * Math.exp(-((d / 13) ** 2)), 'wind'); o.ax += 3 * k * hi; }
       const v = d <= 0 ? clamp(VL - d / Math.max(20, c.Eb) * (1 - VL), VL, 1) : clamp(VL - d / Math.max(8, c.W || 20) * (VL - VF), 0, VL), f = R.field.at(w, x, v, this.f9 ||= {}); if (f.S > 0.12) put(16 * Math.min(0.8, f.S) * hi, 'steam'); if (f.T > 0.4) put(6 * (f.T - 0.3) * hi, 'heat');
     }
-    for (const q of R.el.ents) if (q.vortex) { const d = Math.hypot(q.x - x, (z - q.w.Z - bend(q.w, x)) * 0.6); if (d < 9) put(18 * (1 - d / 9), 'whirl'); }
+    for (const q of R.el.ents) if (q.vortex) { const d = Math.hypot(q.x - x, (z - q.w.Z - bend(q.w, x)) * 0.6); if (d < 9) put(18 * (1 - d / 9) * clamp(1 - (y - (q.y9 ?? (q.y9 = y))) / 14, 0, 1), 'whirl') /* воронка тянет, только пока вода под ней: выше 14 м сил нет */; }
     { const u = R.life.lift(x, y, z); if (u) put(u, 'spout'); }
     o.ax += (R.wx.wind - 0.5) * 2 * (R.wx.dir || 1); return o;
   }
