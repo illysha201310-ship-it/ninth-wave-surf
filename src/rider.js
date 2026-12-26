@@ -6,7 +6,8 @@ import { POSES, KEYS, REST } from './poses.js';
 import { makeHuman } from './human.js';
 import { makeApe } from './ape.js';
 
-export const RIDERS = [
+// Играют только обезьяны. Остальные герои оставлены в коде: чтобы вернуть, убрать filter.
+const ALL = [
   { id: 'lio', body: 'human', name: 'Лио', kit: 'elastic', kind: 'Дар Упругости', fur: '#d99a6c', belly: '#f2b48a', dark: '#2a3f5f', hair: '#3fd0b4', suit: '#ff6b3d', suit2: '#ffe9c4', iris: '#2c8f7a', cut: 'spike', line: 'Тянется, как жгут. Плавать не может' },
   { id: 'nita', body: 'human', name: 'Нита', kit: 'thread', kind: 'Дар Нити', fur: '#8f5a3c', belly: '#b0714c', dark: '#5b2147', hair: '#3a1f3d', suit: '#e8487f', suit2: '#ffd27a', iris: '#7a4630', cut: 'braid', line: 'Шьёт дорогу прямо в воздухе. Плавать не может' },
   { id: 'shen', body: 'human', name: 'Шэн', kit: 'mantis', kind: 'Школа Богомола', fur: '#e3b088', belly: '#f3c8a4', dark: '#23422f', hair: '#1c1a20', suit: '#6fae3c', suit2: '#f6e7b8', iris: '#5a3a20', cut: 'knot', line: 'Без дара. Зато ныряет глубже всех' },
@@ -18,6 +19,10 @@ export const RIDERS = [
   { id: 'peng', name: 'Льдинка', kit: 'ice', kind: 'Пингвин, дыхание льда', fur: '#17506b', belly: '#fdf6e8', dark: '#0e2f41', suit: '#ffc02e', suit2: '#ff8a2b', line: 'Холодная голова, быстрые лапы' },
   { id: 'otter', name: 'Шторм', kind: 'Выдра', fur: '#6b4634', belly: '#e9cfae', dark: '#3a241b', suit: '#12a79b', suit2: '#ffd94a', line: 'Родилась в воде и не вылезает' },
 ];
+export const RIDERS = ALL.filter((r) => r.body === 'ape');
+// любой другой облик (соперники, жители) становится обезьяной: своя модель по имени, свои цвета костюма
+const APES = ['mo', 'piksi', 'gvozd', 'baron'];
+const asApe = (R) => { if (R.body === 'ape') return R; let h = 0; for (const c of String(R.id) + String(R.name)) h = (h * 31 + c.charCodeAt(0)) >>> 0; const base = ALL.find((q) => q.id === APES[h % 4]); return { ...base, id: R.id + '_ape', name: R.name, suit: R.suit || base.suit, suit2: R.suit2 || base.suit2 }; };
 
 // соперники: те же звери, другой характер
 export const RIVALS = [
@@ -71,7 +76,7 @@ const TORSO = {
 };
 const geoCache = {};
 export function makeRider(R) {
-  if (R.body === 'human') return makeHuman(R); if (R.body === 'ape') return makeApe(R);
+  R = asApe(R); return makeApe(R);
   const G = new THREE.Group(), id = R.body || R.id, body = new THREE.Group(), head = new THREE.Group(), key = R.name; G.add(body, head);
   const skin = clay({ rough: id === 'otter' ? 0.55 : 0.8 }), std = (c, r = 0.75) => new THREE.MeshStandardMaterial({ color: c, roughness: r }), flat = clay({ rough: 0.7 }), M = { white: std('#ffffff', 0.25), black: std('#0a0a0c', 0.12) };
   const C = geoCache[key] ||= {}, geo = (n, f) => { if (!C[n]) { SC.key = id + n; C[n] = f(); SC.key = null; } return C[n]; }, add = (g, m, p = G) => { const o = new THREE.Mesh(g, m); o.castShadow = true; p.add(o); return o; };
