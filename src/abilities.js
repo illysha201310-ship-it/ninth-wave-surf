@@ -10,7 +10,8 @@ export const EL = {
   // у боссов остались старые силы
   ice: { name: 'Лёд', col: '#7fdcff', npc: true }, wind: { name: 'Ветер', col: '#9ff5c8', npc: true }, tide: { name: 'Прилив', col: '#c79bff', npc: true },
 };
-export const ELS = ['fire', 'water', 'bolt', 'earth'];
+// Пока в игре одна вода. Огонь, молния и земля остаются в коде: вернуть = дописать их сюда.
+export const ELS = ['water'];
 // cost: доля силы 0..1. cd: секунды. R: дальность, A: радиус, метров. l3: чем отличается третий уровень
 export const AB = {
   f1: { el: 'fire', name: 'Выброс', kind: 'self', cost: 0.18, cd: 5, txt: 'Струя огня толкает вперёд, вода за доской кипит', l3: 'след горит вдвое дольше' },

@@ -22,7 +22,7 @@ export const needOf = (e) => (e.id === 'e1' ? 9 : e.id[0] === 'b' ? 1 : 2); // �
 // a: { save, store, audio, race(ev), openPanel, home(), sea(), board(), faces, rider(), refresh() }
 export function createClub(a) {
   const box = $('#club'), say = $('#say'), S = a.save; let view = '', sel = null, talkQ = null, res9 = null;
-  const C = () => S.career;
+  const C = () => { const c = S.career; if (c && c.els && c.els.length) { if (c.els.length !== 1 || c.els[0] !== 'water') c.els = ['water']; c.el = 'water'; } return c; };
   const has = (k, v) => C().parts[k].includes(v);
   const show = (v) => { view = v; box.hidden = !v; box.dataset.v = v || ''; document.body.classList.toggle('club', !!v); box.scrollTop = 0; if (!v) box.innerHTML = ''; };
   const cta = (t, f, cls = 'cta') => { const b = el('button', cls, t); b.onclick = f; return b; };
@@ -42,6 +42,7 @@ export function createClub(a) {
   }
   function ob(p) { document.body.classList.add('ob'); $('#obN').textContent = p === 'rider' ? 'Шаг 1 из 2' : 'Шаг 2 из 2'; $('#obT').textContent = p === 'rider' ? 'Кто поедет?' : 'Собери доску'; $('#obGo').textContent = p === 'rider' ? 'Дальше: доска' : 'В воду'; $('#obGo').onclick = () => { const c = C(); a.audio.tone(660, 0.12, 0.1); if (p === 'rider') { c.tut = 1; a.store(); ob('forge'); } else { c.tut = 2; a.store(); document.body.classList.remove('ob'); a.useOwn(); lesson(); } }; a.openPanel(p); }
   function pickEl() {
+    if (ELS.length === 1) { const c = C(); c.el = ELS[0]; if (!c.els.includes(c.el)) c.els.push(c.el); c.tut = 4; a.store(); start('e1'); return; }
     show('el'); const w = el('div', 'pick'), h = el('header'); h.append(el('h2', '', 'Как море отвечает тебе?'), el('p', '', 'Одна сила сейчас. Остальные отдадут соперники, когда ты их обойдёшь')); w.append(h); const row = el('div', 'cards');
     for (const k of FIRST) { const E = EL[k], b = el('button', 'ecard'); b.style.setProperty('--c', E.col); b.innerHTML = `<i class="big">${icon('el_' + k)}</i>`; b.append(el('b', '', E.name)); const d = el('dl'); for (const id of KIT[k]) { const t = el('dt'), v = el('dd'); t.innerHTML = abIcon(id); v.append(el('strong', '', AB[id].name), ' ', AB[id].txt); d.append(t, v); } b.append(d); b.onclick = () => { const c = C(); c.el = k; if (!c.els.includes(k)) c.els.push(k); c.tut = 4; a.store(); a.audio.flow(); show(''); start('e1'); }; row.append(b); }
     w.append(row); box.innerHTML = ''; box.append(w); $('.ecard', box).focus({ preventScroll: true });

@@ -1,0 +1,15 @@
+// Только вода: вода идёт за указателем и не дальше досягаемости, бьёт в руках, щит держит, равновесие расплёскивает.
+{ const g = G9, C = D9.club, c = D9.save.career, L = []; c.on = true; c.tut = 6; c.els = ['bolt', 'fire']; c.el = 'bolt'; for (const k of ['e1', 'e2', 'e3', 'e4']) c.seen['l_' + k] = 1; D9.useOwn(); C.start('e3'); await new Promise((r) => setTimeout(r, 1800)); const R = g.race, B = g.bend, me = R.me, W = innerWidth, H = innerHeight; go9(6);
+  L.push('стихия героя ' + me.pow.el + ', соперников ' + [...new Set(R.foes.map((f) => f.el))].join(','));
+  const step = (n) => { for (let i = 0; i < n; i++) { g.r.inv = Math.max(g.r.inv, 0.02); g.step(1 / 60, { steer: 0, ...bot9() }); me.pow.e = 0.95; } };
+  const cc = document.createElement('canvas'), rec = (n) => { D9.draw(); const s = D9.renderer.domElement; cc.width = s.width; cc.height = s.height; const x = cc.getContext('2d'); x.drawImage(s, 0, 0); if (B.on) x.drawImage(B.ink, 0, 0, cc.width, cc.height); __save(n + '|' + cc.toDataURL('image/jpeg', 0.9).split(',')[1]); };
+  const to = (x, y) => { const s = B.on.cur, k = Math.min(innerWidth, innerHeight), x0 = s.x * k, y0 = -s.y * k; for (let i = 1; i <= 10; i++) { B.move(x0 + (x - x0) * i / 10, y0 + (y - y0) * i / 10); step(1); } step(14); };
+  B.begin(W / 2, H * 0.6); let far = 0; for (const [n, x, y] of [['left', W * 0.2, H * 0.55], ['right', W * 0.82, H * 0.55], ['far', W * 0.52, H * 0.12]]) { if (!B.on) { L.push('сорвалось'); break; } to(x, y); far = Math.max(far, Math.hypot(B.head.x, B.head.z)); L.push(n + ': вода x=' + B.head.x.toFixed(0) + ' z=' + B.head.z.toFixed(0)); rec('water_' + n); }
+  L.push('дальше всего ' + far.toFixed(1) + ' при досягаемости ' + B.reach(B.on ? B.on.lv : 3).toFixed(1)); B.cancel();
+  // удар водой в руках
+  step(60); const foe = R.foes.find((f) => !f.out && !f.done); foe.w = me.w; foe.r.x = me.x + 10; foe.r.v = me.r.v; foe.fx.inv = 0; foe.cd3 = [99, 99, 99]; step(1); foe.sh = null; const h0 = B.stat.hit; B.begin(W / 2, H * 0.6); for (let i = 0; i < 12 && B.on; i++) { const v = foe.pos.clone().project(g.cam), x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H; to(x + (i % 2 ? 160 : -160), y); foe.fx.inv = 0; } L.push('ударов водой в руках: ' + (B.stat.hit - h0)); B.cancel();
+  // щит: круг вокруг героя
+  step(60); const hv = me.pos.clone().project(g.cam), hx = (hv.x + 1) / 2 * W, hy = (1 - hv.y) / 2 * H; B.begin(hx + 130, hy); for (let i = 1; i <= 26 && B.on; i++) { const a = i / 24 * 6.283; B.move(hx + Math.cos(a) * 130, hy + Math.sin(a) * 130); step(1); } const form = B.on ? B.list().join('+') : 'сорвалось'; B.release(); g.r.inv = 0; me.fx.inv = 0; step(30); rec('water_shield'); L.push('круг вокруг себя: ' + form + ', неуязвим ' + (me.fx.inv > 0 && g.r.inv > 0));
+  // равновесие
+  step(200); const b0 = B.bal.toFixed(2); B.begin(W / 2, H * 0.6); g.r.wob = 1.4; for (let i = 0; i < 40; i++) { g.r.wob = 1.4; g.step(1 / 60, { steer: 1, ...bot9(), jump: false }); } L.push('равновесие ровно ' + b0 + ', после тряски ' + B.bal.toFixed(2) + ', вода в руках: ' + !!B.on); rec('water_spill');
+  [L, errs9]; }

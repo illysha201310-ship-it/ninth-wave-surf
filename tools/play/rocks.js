@@ -1,0 +1,4 @@
+// Камни на воде: видны ли и какого размера.
+{ const g = G9, C = D9.club, c = D9.save.career, L = []; c.on = true; c.tut = 6; c.els = ['water']; c.el = 'water'; for (const k of ['e1', 'e2', 'e3', 'e4']) c.seen['l_' + k] = 1; D9.useOwn(); C.start('e3'); await new Promise((r) => setTimeout(r, 1800)); const R = g.race, me = R.me; go9(4); R.goal = 1e5;
+  for (let k = 0; k < 3; k++) { let n = 0; const next = () => me.w.obs.filter((o) => o.x > me.x + 18).sort((a, b) => a.x - b.x)[0]; let o = next(); while (o && o.x - me.x > 30 && n++ < 900) { g.r.inv = 0.5; me.fx.inv = 1; g.step(1 / 60, { steer: 0, ...bot9() }); o = next(); } if (!o) break; shot9('rock' + k); L.push('камень r=' + o.r.toFixed(2) + ' до него ' + (o.x - me.x).toFixed(0) + ' м, под водой ' + (o.sub || 0).toFixed(2)); for (let i = 0; i < 90; i++) { g.r.inv = 0.5; g.step(1 / 60, { steer: 0, ...bot9() }); } }
+  [L, errs9]; }

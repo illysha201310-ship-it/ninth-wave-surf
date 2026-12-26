@@ -4,6 +4,7 @@ import { frame, newFrame } from './wave.js';
 import { vOf, fOf } from './ride.js';
 import { WEATHER } from './env.js';
 import { CZ } from './arena.js';
+import { Sky } from './sky.js';
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), damp = (a, b, l, dt) => a + (b - a) * (1 - Math.exp(-l * dt)), R0 = Math.random, F9 = newFrame();
 const NEXT = { clear: 'clouds', clouds: 'storm', storm: 'swell', swell: 'storm', fog: 'clear' };
 export const SAY = { clear: 'Прояснилось', clouds: 'Набежали облака', swell: 'Пошла большая вода', storm: 'Гроза', fog: 'Туман', night: 'Стемнело', day: 'Рассвело' };
@@ -13,8 +14,10 @@ export class Weather {
   begin(ev, sky, rnd) {
     const e = this.env, s = { h: 10, span: 2, from: 'clear', to: 'clear', ...sky, ...(ev.sky || {}) }; if (ev.kind !== 'lesson' && !ev.sky) { s.from = 'swell'; s.to = rnd() < 0.35 ? 'storm' : 'swell'; } this.plan = s; this.heat = this.swell = this.steam = 0; this.hT = 0; this.back = 0; this.gust = 0; this.gT = 9 + 6 * rnd(); this.zT = 4; this.dir = rnd() < 0.7 ? 1 : -1; this.told = {}; this.big = {};
     if (ev.kind !== 'lesson' && !ev.sky && s.to !== 'storm' && rnd() < 0.4) s.to = NEXT[s.to]; this.at = 0.22 + 0.25 * rnd(); this.turned = s.from === s.to; const S0 = this.g.spot || {}; e.live = null; e.setTime(s.h); e.set(s.from, true); e.frozen = false; e.next = 1e9; e.speed = s.span / 80; e.step(0); e.live = { C: Object.fromEntries(Object.entries(e.C).map(([k, v]) => [k, v.clone()])), light: e.light, amb: e.amb, night: e.night, y: e.sunW.y, fog: e.cur.fog, tod: e.tod, chop: e.cur.chop }; e.fresh(); void S0; this.read(0); this.last = { ...this.k };
+    // в обычной гонке погодой правит живое небо; урок и события со своим небом не трогаем
+    this.show = ev.kind !== 'lesson' && !ev.sky; if (this.show) { (this.air ||= new Sky(this.g)).begin(); this.turned = true; }
   }
-  end() { const e = this.env; if (e.live) { e.live = null; e.speed = 24 / 780; e.next = 140; } }
+  end() { this.air?.end(); const e = this.env; if (e.live) { e.live = null; e.speed = 24 / 780; e.next = 140; } }
   // сила стихии сейчас
   aff(el) { return this.k[el] || 1; }
   // силы толкают погоду
@@ -27,6 +30,7 @@ export class Weather {
   step(dt) {
     const R = this.race, g = this.g, e = this.env; if (!e.live) return; if (this.fast > 1) { const W = WEATHER[e.kind], q = 1 - Math.exp(-dt / 2.4); for (const n of ['cov', 'fog', 'chop', 'gray', 'rain', 'wind']) e.cur[n] += (W[n] - e.cur[n]) * q; }
     this.heat = damp(this.heat, this.hT + 0.25 * (this.sun - 0.5) - 0.2 * this.night, 0.6, dt); this.hT *= 1 - 0.035 * dt; this.swell = Math.max(0, this.swell - dt * 0.035); this.steam = Math.max(0, this.steam - dt * 0.012); R.shape.amp = 1 + 0.13 * this.swell;
+    if (this.show) { this.air.step(dt, this, e); R.shape.amp *= this.air.amp; }
     const p = clamp(g.r.pos.x / R.goal, 0, 1); if (!this.turned && p > this.at && R.go) { this.turned = true; this.go(this.plan.to); }
     if (this.back > 0 && (this.back -= dt) <= 0) this.go(this.turned ? (this.plan.to === 'storm' ? 'storm' : this.plan.to) : this.plan.from);
     if (this.steam > 1) { this.steam = 0.2; this.back = Math.max(this.back, 14); g.trick('Пар собрался в дождь', 300, { note: 'погода' }); this.go('storm', 2); }

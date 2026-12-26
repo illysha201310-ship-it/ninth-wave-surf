@@ -7,7 +7,7 @@ import { SPELLS } from './spells.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), R0 = Math.random, R1 = () => R0() * 2 - 1;
 const UP = V3(0, 1, 0), N = 48, M = 14, WHITE = V3(1.3, 1.6, 1.8);
-export const FORMS = { jet: 'Поток', wall: 'Стена', vortex: 'Вихрь', rise: 'Подъём вала', mass: 'Глыба' };
+export const FORMS = { jet: 'Поток', wall: 'Стена', vortex: 'Вихрь', rise: 'Подъём вала', shield: 'Щит', side: 'Удар вбок', lift: 'Подъём волной', guard: 'Стенка', mass: 'Глыба' };
 // один каркас на все стихии: жесты, руки и камера общие; вид, звук, скорость и последствия свои
 const C3 = (r, g, b) => V3(r, g, b);
 export const STYLE = {
@@ -25,7 +25,11 @@ export function classify(p, home, held) {
   if (len < 0.07) return [held > 1.2 ? 'mass' : 'jet'];
   const end = p[p.length - 1];
   if (rev >= 3) return ['wall'];
+  if (Math.abs(turn) > 4.6 && home) { let cx = 0, cy = 0; for (const q of p) { cx += q.x; cy += q.y; } if (Math.hypot(cx / p.length - home.x, cy / p.length - home.y) < 0.2) return ['shield']; }
   if (Math.abs(turn) > 4.6) return len > 1.35 ? ['jet', 'vortex'] : ['vortex'];
+  // прямой штрих: вбок — удар по тому, кто с той стороны; вверх-вниз по центру — волна поднимает; вверх-вниз сбоку — стенка
+  { const s0 = p[0], dx = end.x - s0.x, dy = end.y - s0.y, ch = Math.hypot(dx, dy);
+    if (home && ch > 0.16 && ch / len > 0.86) { if (Math.abs(dx) > 2.2 * Math.abs(dy)) return ['side']; if (Math.abs(dy) > 2.2 * Math.abs(dx)) return [Math.abs((s0.x + end.x) / 2 - home.x) < 0.14 ? 'lift' : 'guard']; } }
   if (home && len > 0.18 && Math.hypot(end.x - home.x, end.y - home.y) < 0.13) return ['rise'];
   return ['jet'];
 }
@@ -65,9 +69,12 @@ const NZ = 'float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.545
 const FS = 'uniform float uT,uA;uniform vec3 c1,c2,c3;varying vec2 q;varying vec3 n,p;' + NZ + 'void main(){vec3 N=normalize(n),V=normalize(-p);float f=1.-abs(dot(N,V));float w=sin(q.x*6.2832);float fl=nz(vec2(w*2.+q.y*7.,q.y*22.-uT*7.))*.65+nz(vec2(w*5.+13.,q.y*55.-uT*13.))*.35;vec3 c=mix(c1,c2,pow(f,1.3));c=mix(c,c3,smoothstep(.62,.82,fl+f*.18));c+=pow(max(0.,dot(N,normalize(vec3(.3,.8,.5)))),28.)*1.2;gl_FragColor=vec4(c,(.46+.45*f+.25*smoothstep(.6,.85,fl))*uA*(.45+.55*smoothstep(4.,11.,-p.z)));}';
 const FW = 'uniform float uT,uA;uniform vec3 c1,c2,c3;varying vec2 q;varying vec3 n,p;' + NZ + 'void main(){float fl=nz(vec2(q.x*16.,q.y*5.-uT*6.))*.6+nz(vec2(q.x*44.,q.y*14.-uT*11.))*.4;float top=smoothstep(.62,1.,q.y+fl*.25-.12),side=smoothstep(0.,.09,q.x)*smoothstep(1.,.91,q.x);vec3 c=mix(c1,c2,q.y);c=mix(c,c3,max(top,smoothstep(.66,.84,fl)));float a=(.62+.3*fl)*side*(1.-smoothstep(.93,1.08,q.y+fl*.16));gl_FragColor=vec4(c,a*uA*(.25+.75*smoothstep(3.,14.,-p.z)));}';
 
+// докуда достаёт вода от героя на ступенях I, II, III
+const REACH = [15, 20, 26];
 const segD = (p, a, b) => { const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, t = clamp(((p.x - a.x) * x + (p.y - a.y) * y + (p.z - a.z) * z) / (x * x + y * y + z * z || 1), 0, 1); return Math.hypot(p.x - a.x - x * t, p.y - a.y - y * t, p.z - a.z - z * t); };
 
 export class Bend {
+  bal = 1;
   constructor(g) { this.g = g; this.v9 = V3(); this.on = null; this.fx = []; this.F = newFrame(); this.nx = 0; this.ny = 0; this.sn = 0; this.jabT = 0; this.stat = { cast: 0, hit: 0 }; g.race.bus.on('go', () => setTimeout(() => { if (this.usable()) g.ui.toast(STYLE[g.race.me.pow.el].hint + ': зажми ПКМ, нарисуй путь и отпусти'); }, 1800)); }
   init() {
     if (this.hand) return; const uT = { value: 0 }, W = STYLE.water, col = this.col = { c1: { value: W.c1.clone() }, c2: { value: W.c2.clone() }, c3: { value: W.c3.clone() } }; this.mats = []; const mk = (fs) => ({ uT, make: (u) => this.mats[this.mats.push(new THREE.ShaderMaterial({ uniforms: Object.assign(u, col), vertexShader: VS, fragmentShader: fs, transparent: true, depthWrite: false, side: THREE.DoubleSide })) - 1] });
@@ -91,7 +98,7 @@ export class Bend {
   unit(cx, cy) { const s = Math.min(innerWidth, innerHeight); return { x: cx / s, y: -cy / s }; }
   begin(cx, cy) {
     if (!this.usable() || this.on) return false; this.init(); const g = this.g, R = g.race, me = R.me; this.dress(me.pow.el); if (g.aim.on) g.aim.cancel(); if (me.ch) return false; if (!me.pow.can(COST[0])) { g.audio.tone(150, 0.1, 0.1, 'square'); if (g.ui.deny) g.ui.deny(0, 'e'); return false; }
-    R.chg.start(me, 0, LV[2], null); me.ch.bend = true; const p = this.unit(cx, cy);
+    R.chg.start(me, 0, LV[2], null); me.ch.bend = true; this.head = null; this.whipAt = new Map(); const p = this.unit(cx, cy);
     this.on = { t: 0, k: 0, lv: 1, o: p, cur: p, stroke: [p], ch: me.ch };
     this.hand.busy = true; this.hand.H = this.hand.C = null; this.hand.reset(V3(0, 1.3, 0)); this.hand.u.uA.value = 1; this.tag.style.display = ''; this.ink.style.display = ''; this.trail = [[cx, cy]]; this.flow(true); return true;
   }
@@ -110,6 +117,7 @@ export class Bend {
   }
   draw(a, list) {
     const cv = this.ink, g = this.g; if (cv.width !== innerWidth || cv.height !== innerHeight) { cv.width = innerWidth; cv.height = innerHeight; } const x = cv.getContext('2d'), T = this.trail; x.clearRect(0, 0, cv.width, cv.height); x.lineCap = x.lineJoin = 'round';
+    { const g = this.g, me = g.race.me, r = this.reach(a.lv), Q = this.v9; x.setLineDash([6, 10]); x.strokeStyle = 'rgba(235,252,255,.92)'; x.lineWidth = 3.5; x.shadowColor = 'rgba(0,40,70,.9)'; x.shadowBlur = 6; x.beginPath(); let on = false; for (let i = 0; i <= 64; i++) { const an = i / 64 * 6.283; Q.set(me.pos.x + Math.cos(an) * r, me.pos.y + 0.3, me.pos.z + Math.sin(an) * r).project(g.cam); if (Q.z > 1) { on = false; continue; } const px = (Q.x + 1) / 2 * innerWidth, py = (1 - Q.y) / 2 * innerHeight; if (on) x.lineTo(px, py); else x.moveTo(px, py); on = true; } x.stroke(); x.setLineDash([]); x.shadowBlur = 0; }
     const col = { water: '150,232,255', fire: '255,160,70', bolt: '205,185,255', earth: '228,190,130' }[this.el], n = T.length;
     for (const [w9, al] of [[9 + 3 * a.lv, 0.22], [2.5 + a.lv, 0.95]]) { x.strokeStyle = `rgba(${col},${al})`; x.lineWidth = w9; x.beginPath(); x.moveTo(...T[0]); for (let i = 1; i < n; i++) x.lineTo(...T[i]); x.stroke(); }
     if (n > 3) { const e = T[n - 1], s = T[n - 4], an = Math.atan2(e[1] - s[1], e[0] - s[0]), h = 16 + 3 * a.lv; x.fillStyle = `rgba(${col},.95)`; x.beginPath(); x.moveTo(e[0] + Math.cos(an) * h, e[1] + Math.sin(an) * h); x.lineTo(e[0] + Math.cos(an + 2.5) * h, e[1] + Math.sin(an + 2.5) * h); x.lineTo(e[0] + Math.cos(an - 2.5) * h, e[1] + Math.sin(an - 2.5) * h); x.fill(); }
@@ -118,37 +126,40 @@ export class Bend {
   take() { return this.pool.find((s) => !s.busy && s !== this.hand) || null; }
   // ЛКМ во время формирования
   release() {
-    const a = this.on; if (!a) return false; const g = this.g, R = g.race, me = R.me, P = me.pow; const list = this.list(); let lv = a.lv; while (lv > 1 && !P.can(COST[lv - 1])) lv--;
+    const a = this.on; if (!a) return false; const g = this.g, R = g.race, me = R.me, P = me.pow; const list = this.list(), bal9 = this.bal; let lv = a.lv; while (lv > 1 && !P.can(COST[lv - 1])) lv--;
     if (!P.spend(COST[lv - 1])) { this.cancel(); return false; }
     // разгон по волне и полёт усиливают удар
-    const rush = clamp((me.V / me.w.speed - 1) * 0.9, 0, 0.45), air = g.r.state === 'air' ? 0.2 : 0, pw = (1 + rush + air) * P.aff();
+    const rush = clamp((me.V / me.w.speed - 1) * 0.9, 0, 0.45), air = g.r.state === 'air' ? 0.2 : 0, pw = (1 + rush + air) * P.aff() * (0.7 + 0.5 * bal9);
     const way = this.way(lv), tg = this.aimed(list, lv), from = this.hand.P.map((q) => q.clone()); R.chg.end(me); this.close(); this.hand.busy = false; this.hand.m.visible = false;
-    list.forEach((f, i) => this.fx.push({ t: -i * 0.42, f, lv, pw, tg: { ...tg }, way, from, step: null }));
+    const T0 = this.trail[0], T1 = this.trail[this.trail.length - 1], h = this.home(), k9 = Math.min(innerWidth, innerHeight);
+    const dir = list[0] === 'side' ? Math.sign(T1[0] - T0[0]) || 1 : Math.sign((T0[0] + T1[0]) / 2 / k9 - h.x) || 1;
+    list.forEach((f, i) => this.fx.push({ t: -i * 0.42, f, lv, pw, dir, tg: { ...tg }, way, from, step: null }));
     this.stat.cast++; g.kit.act('throwP', 0.45); g.rig.hit(-3 - lv * 2); if (lv === 3) { g.stop = 0.1; g.shake = Math.max(g.shake, 0.7); }
     g.ui.toast(list.map((f) => this.S.names[f]).join(' → ') + (rush + air > 0.08 ? `  ·  с разгона +${Math.round((rush + air) * 100)}%` : ''));
     // свой голос у каждой формы
     const au = g.audio; list.forEach((f, i) => { const d = i * 0.42; if (f === 'jet') au.tone(900, 0.22, 0.16, 'sine', d, 240); else if (f === 'wall') { au.tone(70, 1.1, 0.32, 'sawtooth', d, 45); au.tone(140, 0.9, 0.14, 'triangle', d, 90); } else if (f === 'vortex') for (let k = 0; k < 4; k++) au.tone(300 + 130 * k, 0.3, 0.11, 'sine', d + k * 0.11, 520 + 130 * k); else if (f === 'rise') au.tone(90, 1.2, 0.3, 'triangle', d, 330); else au.tone(260, 0.7, 0.34, 'sine', d, 38); }); au.whoosh(); au.splash(0.4 + lv * 0.25); R.emit('cast', { bend: true, who: me, id: this.S.id, ult: lv === 3, k: a.k, tg: tg.foe, x: tg.x, w: tg.w }); return true;
   }
   // цель: соперник рядом с курсором, иначе вода под курсором, иначе впереди
-  target(lv, nx = this.nx, ny = this.ny) {
-    const g = this.g, R = g.race, me = R.me, range = 45 + lv * 20; let foe = null, bd = 0.16; const S = V3();
+  target(lv, nx = this.nx, ny = this.ny, far = 1) {
+    const g = this.g, R = g.race, me = R.me, range = this.reach(lv) * far; let foe = null, bd = 0.16; const S = V3();
     for (const q of R.foes) { if (q.out || q.done || Math.abs(q.x - me.x) > range + 25) continue; S.copy(q.pos).project(g.cam); if (S.z > 1) continue; const d = Math.hypot(S.x - nx, S.y - ny); if (d < bd) { bd = d; foe = q; } }
     if (foe) return { foe, w: foe.w, x: foe.x + (foe.vx ?? foe.V) * 0.55, v: clamp(foe.r.v, 0.05, 0.95) };
-    const p = g.aim.pick(nx, ny, {});
+    const p = g.aim.pick(nx, ny, {}); if (p && p.w) p.x = clamp(p.x, me.x - range, me.x + range);
     if (p && p.w) return { foe: null, w: p.w, x: clamp(p.x, me.x + 6, me.x + range), v: clamp(p.v, 0.05, 0.95) };
     return { foe: null, w: me.w, x: me.x + range * 0.6, v: clamp(me.r.v, 0.2, 0.8) };
   }
   // куда ставить вихрь, стену и глыбу: середина нарисованного (глыба — под курсором)
   aimed(list, lv) {
-    const T = this.trail; if (list[0] === 'mass' || list[0] === 'jet' && list.length === 1 || T.length < 3) return this.target(lv, ...this.ndc(T[T.length - 1]));
-    let x = 0, y = 0; for (const q of T) { x += q[0]; y += q[1]; } return this.target(lv, ...this.ndc([x / T.length, y / T.length]));
+    const far = list.includes('wall') || list.includes('mass') ? 2.6 : 1;
+    const T = this.trail; if (list[0] === 'mass' || list[0] === 'jet' && list.length === 1 || T.length < 3) return this.target(lv, ...this.ndc(T[T.length - 1]), far);
+    let x = 0, y = 0; for (const q of T) { x += q[0]; y += q[1]; } return this.target(lv, ...this.ndc([x / T.length, y / T.length]), far);
   }
   ndc(q) { return [q[0] / innerWidth * 2 - 1, 1 - q[1] / innerHeight * 2]; }
   // нарисованный путь → точки на воде; соперник, через которого провели линию, добавляется в путь и не уворачивается
   way(lv) {
-    const g = this.g, R = g.race, me = R.me, T = this.trail, range = 50 + lv * 25, W = [], S = V3(), n = Math.min(9, T.length - 1);
+    const g = this.g, R = g.race, me = R.me, T = this.trail, range = this.reach(lv), W = [], S = V3(), n = Math.min(9, T.length - 1);
     const far = T.length > 2 && Math.hypot(T[T.length - 1][0] - T[0][0], T[T.length - 1][1] - T[0][1]) > 24;
-    if (far) for (let i = 1; i <= n; i++) { const q = T[Math.round(i / n * (T.length - 1))], [nx, ny] = this.ndc(q), p = g.aim.pick(nx, ny, {}); if (p && p.w) W.push({ w: p.w, x: clamp(p.x, me.x - 18, me.x + range), v: clamp(p.v, 0.02, 0.98), s: q, foe: null }); }
+    if (far) for (let i = 1; i <= n; i++) { const q = T[Math.round(i / n * (T.length - 1))], [nx, ny] = this.ndc(q), p = g.aim.pick(nx, ny, {}); if (p && p.w) W.push({ w: p.w, x: clamp(p.x, me.x - range * 0.6, me.x + range), v: clamp(p.v, 0.02, 0.98), s: q, foe: null }); }
     for (const f of R.foes) { if (f.out || f.done || Math.abs(f.x - me.x) > range + 20) continue; S.copy(f.pos).project(g.cam); if (S.z > 1) continue; const px = (S.x + 1) / 2 * innerWidth, py = (1 - S.y) / 2 * innerHeight; let bi = -1, bd = 0.085 * Math.min(innerWidth, innerHeight); T.forEach((q, i) => { const d = Math.hypot(q[0] - px, q[1] - py); if (d < bd) { bd = d; bi = i; } }); if (bi >= 0) { const at = W.findIndex((o) => T.indexOf(o.s) > bi), o = { w: f.w, x: f.x, v: f.r.v, s: T[bi], foe: f }; if (at < 0) W.push(o); else W.splice(at, 0, o); } }
     if (!W.length) { const t = this.target(lv); W.push({ w: t.w, x: t.x, v: t.v, foe: t.foe }); }
     return W;
@@ -191,6 +202,91 @@ export class Bend {
     const [ch, val] = { water: ['U', 0.85], fire: ['T', 0.9], bolt: ['Q', 0.9], earth: [null, 0] }[this.el]; if (ch) R.field.paint(w, x, v, 7 + 2 * lv, 0.13, ch, val, R.me.ix);
     if (this.el === 'water' && R.field.at(w, x, v).T > 0.3) { R.field.calm(w, x, v, 14, 0.3, 'T', 0); R.field.paint(w, x, v, 14, 0.3, 'S', 0.9, R.me.ix); R.rx.meet('steam', R.me.ix, R.me.ix, this.g.r.pos); }
   }
+  // равновесие: ровный ход держит воду, резкие виражи, удары и полёт расплёскивают
+  balance(dt) {
+    const g = this.g, R = g.race, r = g.r;
+    if (!this.bar) { this.bar = document.createElement('div'); this.bar.style.cssText = 'position:fixed;left:50%;bottom:14px;transform:translateX(-50%);width:220px;height:8px;border-radius:6px;background:rgba(6,30,45,.55);overflow:hidden;pointer-events:none;z-index:5;display:none'; this.fill = this.bar.appendChild(document.createElement('div')); this.fill.style.cssText = 'height:100%;width:100%'; const t = this.bar.appendChild(document.createElement('div')); t.textContent = 'РАВНОВЕСИЕ'; document.body.appendChild(this.bar); this.cap = document.createElement('div'); this.cap.textContent = 'равновесие'; this.cap.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);color:#cdeefa;font:600 11px system-ui;letter-spacing:.08em;text-transform:uppercase;text-shadow:0 1px 3px #000;pointer-events:none;z-index:5;display:none'; document.body.appendChild(this.cap); }
+    const show = !!(R.on && R.go && !R.over && !R.les); this.bar.style.display = this.cap.style.display = show ? '' : 'none'; if (!show) { this.bal = 1; return; }
+    const hard = Math.min(1, Math.abs(r.thv || 0) / 2.8), aim = clamp(1 - hard * 0.45 - (r.wob || 0) * 0.7 - (r.state === 'air' ? 0.25 : 0), 0, 1);
+    this.bal += (aim - this.bal) * Math.min(1, dt * (aim < this.bal ? 2.6 : 0.9));
+    this.fill.style.width = (this.bal * 100).toFixed(0) + '%'; this.fill.style.background = this.bal > 0.6 ? '#5ee0c0' : this.bal > 0.35 ? '#ffd166' : '#ff6b5a';
+    if (this.on && this.bal < 0.22) { this.cancel(); g.ui.toast('Вода расплескалась: выровняйся'); g.audio.splash(1); this.burst(R.me.pos.clone(), 40, 4); }
+  }
+  reach(lv) { return REACH[lv - 1] * (0.75 + 0.25 * this.bal); }
+  whip(me, P, speed, lv, dt) {
+    this.sweep(P, 2 + lv * 0.5); if (speed < 9) return; const R = this.g.race, now = this.g.t;
+    for (const f of R.foes) { if (f.out || f.done || f.air || f.pos.distanceTo(P) > 3 + lv * 0.7 || now - (this.whipAt.get(f) ?? -9) < 1.2) continue; this.whipAt.set(f, now); if (this.strike(f, 0.07 + 0.04 * lv, 0.6, { sky: true })) { this.burst(f.pos.clone(), 30, 5); me.pow.e = Math.max(0, me.pow.e - 0.04); } }
+  }
+  // щит: два водяных жгута ходят кругом, удары и обвалы не берут
+  shield(e) {
+    const g = this.g, R = g.race, me = R.me, { lv } = e, dur = 1.8 + lv * 0.8, A = [this.take(), this.take()], got = new Set();
+    A.forEach((q) => { if (q) { q.busy = true; q.reset(V3()); } }); this.burst(me.pos.clone(), 50 + lv * 25, 4 + lv); g.ui.toast('Щит');
+    return (dt) => {
+      const u = e.t / dur; if (u >= 1) { A.forEach((q) => q && (q.busy = false, q.m.visible = false)); return true; }
+      me.fx.inv = Math.max(me.fx.inv, 0.15); g.r.inv = Math.max(g.r.inv, 0.15);
+      A.forEach((q, k) => { if (!q) return; for (let i = 0; i < N; i++) { const s9 = i / (N - 1), an = e.t * 7 + k * Math.PI - s9 * 3.6, r = 3.2 + lv * 0.4; q.P[i].set(Math.cos(an) * r, 1.4 + s9 * (1.2 + lv * 0.4) + Math.sin(an * 2) * 0.25, Math.sin(an) * r); } q.u.uA.value = 1 - clamp((u - 0.8) / 0.2, 0, 1); this.show(q, me.pos, 0.75 + 0.18 * lv, g.t); });
+      this.sweep(me.pos, 4 + lv); for (const f of R.foes) if (!got.has(f) && !f.out && !f.air && f.pos.distanceTo(me.pos) < 4.5 + lv) { got.add(f); if (this.strike(f, 0.1 + 0.05 * lv, 0.7, { spin: true })) this.burst(f.pos.clone(), 40, 6); }
+      return false;
+    };
+  }
+  terrain(w, x, lv, dh, name) {
+    const g = this.g, R = g.race, me = R.me, rad = 26 + lv * 8, T = 4.5 + lv; if (!w.pr || !R.shape) return;
+    R.shape.add(w, x, rad, dh, T, 0.5); g.ui.toast(name); g.shake = Math.max(g.shake, 0.35 + 0.15 * lv); g.audio.noise(dh > 0 ? 120 : 500, dh > 0 ? 500 : 60, 1.4, 0.7, 'lowpass');
+    for (let i = 0; i < 90 + lv * 50; i++) { const P = frame(w, x + R1() * rad * 1.2, R0(), this.F).P; g.scn.spray(P.x, P.y + 1, P.z, w.speed * 0.7 + R1() * 8, 5 + R0() * 12, CZ + R1() * 8, 0.4 + R0() * 0.9, 1.2, this.S.spray, 0.85, 11, 0.3); }
+    const got = new Set(); this.fx.push({ t: 0, step: null, f: 'zone', zone: (dt, t) => {
+      for (const f of R.foes) if (!got.has(f) && !f.out && !f.done && !f.air && f.w === w && Math.abs(f.x - x) < rad * 0.8) { got.add(f); if (this.strike(f, 0.2 + 0.08 * lv, 1 + 0.3 * lv, { spin: true, sky: true })) { this.burst(f.pos.clone(), 50, 8); g.ui.toast(`${f.d.name}: ${dh > 0 ? 'врезался в гору' : 'провалился'}`); } }
+      return t > T - 1; } });
+  }
+  // на какой стороне экрана кто: -1 слева, 1 справа
+  sideOf(P) { const g = this.g, A = this.v9.copy(g.race.me.pos).project(g.cam).x, B = V3().copy(P).project(g.cam); return B.z > 1 ? 0 : Math.sign(B.x - A) || 1; }
+  side(e) {
+    const g = this.g, R = g.race, me = R.me; let foe = null, bd = 55 + e.lv * 12;
+    for (const f of R.foes) { if (f.out || f.done || this.sideOf(f.pos) !== e.dir) continue; const d = f.pos.distanceTo(me.pos); if (d < bd) { bd = d; foe = f; } }
+    if (foe) e.way = [{ w: foe.w, x: foe.x, v: foe.r.v, foe }]; else { g.ui.toast(e.dir < 0 ? 'Слева никого' : 'Справа никого'); const t = this.target(e.lv, this.g.race.me.pos.clone().project(g.cam).x + e.dir * 0.6, -0.1); e.way = [{ w: t.w, x: t.x, v: t.v, foe: null }]; }
+    return this.path(e);
+  }
+  // волна под доской: горб воды и подброс
+  lift(e) {
+    const g = this.g, R = g.race, me = R.me, { lv } = e, A = [this.take(), this.take()]; A.forEach((q) => { if (q) { q.busy = true; q.reset(V3(0, -3, 0)); } });
+    if (me.w.pr) R.shape.add(me.w, me.x + 16, 24, 0.22 + 0.1 * lv, 3.5, 0.35);
+    if (g.r.state === 'water') g.launch(g.F, true, 0.5 + 0.2 * lv, 8 + 3 * lv); else g.r.vel.y += 5 + lv * 2;
+    g.r.inv = Math.max(g.r.inv, 1.2); me.fx.inv = Math.max(me.fx.inv, 1.2); R.boost(me, 0.1 + 0.04 * lv, 1.4); this.burst(me.pos.clone(), 70 + lv * 40, 7 + lv * 2); g.ui.toast('Волна подняла');
+    return (dt) => {
+      const u = e.t / 1.3; if (u >= 1) { A.forEach((q) => q && (q.busy = false, q.m.visible = false)); return true; }
+      A.forEach((q, k) => { if (!q) return; for (let i = 0; i < N; i++) { const s = 1 - i / (N - 1), an = s * 7 - e.t * 9 + k * Math.PI, r = 1 + (1 - s) * (2.4 + lv * 0.5); q.P[i].set(Math.cos(an) * r - (1 - s) * 2, -0.6 - (1 - s) * (5 + lv * 2) * Math.min(1, u * 3), Math.sin(an) * r); } q.u.uA.value = 1 - u * u; this.show(q, me.pos, 0.7 + 0.15 * lv, g.t); });
+      return false;
+    };
+  }
+  // вертикальная стенка сбоку: держит удар с этой стороны
+  wallUp(e) {
+    const g = this.g, R = g.race, me = R.me, { lv } = e, dur = 2.2 + lv * 0.9, W = this.walls.find((q) => !q.busy) || this.walls[0]; W.busy = true;
+    const cr = V3().setFromMatrixColumn(g.cam.matrixWorld, 0), zs = Math.sign(cr.z * e.dir) || e.dir, H = 3.6 + lv * 1.4, q = W.m.geometry.attributes.position; this.guard = { dir: e.dir, till: g.t + dur }; g.ui.toast(e.dir < 0 ? 'Стенка слева' : 'Стенка справа'); this.burst(me.pos.clone().add(V3(2, 0, zs * 3.4)), 50, 6);
+    return (dt) => {
+      const u = e.t / dur; if (u >= 1) { W.busy = false; W.m.visible = false; return true; }
+      const up = Math.min(1, e.t * 6) * (1 - clamp((u - 0.8) / 0.2, 0, 1)), P = me.pos;
+      for (let j = 0; j <= 10; j++) for (let i = 0; i <= 36; i++) { const s = i / 36, h = j / 10, hh = H * up * (0.8 + 0.2 * Math.sin(s * 13 + g.t * 7)) * Math.pow(Math.sin(Math.PI * (0.06 + 0.88 * s)), 0.35); q.setXYZ(j * 37 + i, P.x - 5 + 14 * s, P.y - 1 + h * hh, P.z + zs * (2.8 + 3 * (1 - s) + Math.sin(s * 9 + h * 5 - g.t * 8) * 0.25 + h * h * 1.8)); }
+      q.needsUpdate = true; W.m.geometry.computeVertexNormals(); W.m.visible = true; W.u.uA.value = up * 0.8;
+      for (let i = 0; i < dt * 50; i++) g.scn.spray(P.x - 5 + R0() * 14, P.y + H * up * 0.9, P.z + zs * 3, me.V, 1 + R0() * 3, CZ, 0.1 + R0() * 0.2, 0.5, this.S.spray, 0.85, 9, 0.2);
+      return false;
+    };
+  }
+  // соперники бьют водой сбоку: есть время поставить стенку с той стороны или щит
+  duel(dt) {
+    const g = this.g, R = g.race, me = R.me; if (!R.on || !R.go || R.over || R.les) { this.th = null; this.thWait = 8; return; }
+    const t = this.th;
+    if (!t) {
+      if ((this.thWait = (this.thWait ?? 8) - dt) > 0 || g.r.state !== 'water') return;
+      const L = R.foes.filter((f) => !f.out && !f.done && f.pos.distanceTo(me.pos) < 70); if (!L.length) return;
+      this.init(); this.dress('water'); const f = L[R0() * L.length | 0], q = this.take(); if (!q) return; q.busy = true; q.reset(V3()); const dir = this.sideOf(f.pos) || (R0() < 0.5 ? -1 : 1);
+      this.th = { f, q, dir, t: 0, from: f.pos.clone().sub(me.pos) }; g.ui.toast(`${f.d.name} бьёт ${dir < 0 ? 'слева' : 'справа'}: ставь стенку!`); g.audio.noise(500, 2400, 1.5, 0.3, 'bandpass'); return;
+    }
+    t.t += dt; const k = Math.min(1, t.t / 1.8), head = V3().copy(t.from).multiplyScalar(1 - k * k); head.y += 1.2 + Math.sin(Math.PI * k) * 5;
+    t.q.follow(head, dt); t.q.u.uA.value = 1; this.show(t.q, me.pos, 0.55, g.t); this.th.head = head;
+    if (k < 1) return;
+    const G = this.guard, blocked = (G && G.till > g.t && G.dir === t.dir) || g.r.inv > 0 || me.fx.inv > 0; t.q.busy = false; t.q.m.visible = false; this.th = null; this.thWait = 9 + R0() * 6; this.burst(me.pos.clone(), 50, 6);
+    if (blocked) { this.stat.block = (this.stat.block || 0) + 1; g.score += 250 * g.mult; g.ui.toast('Отбил!'); g.audio.ring(); }
+    else { this.stat.took = (this.stat.took || 0) + 1; g.r.inv = 1.2; me.fx.inv = 1.2; g.r.V *= 0.68; g.r.wob = 1; g.mult = Math.max(1, g.mult - 1); g.shake = 0.8; this.bal = Math.min(this.bal, 0.3); g.ui.toast('Пропустил удар'); g.audio.thud(); }
+  }
   chain(from, n, got, k) { const R = this.g.race; let a = from; for (let i = 0; i < n; i++) { let b = null, d = 34; for (const f of R.foes) if (!got.has(f) && !f.out && !f.done) { const l = f.pos.distanceTo(a.pos); if (l < d) { d = l; b = f; } } if (!b) break; got.add(b); const P = a.pos.clone(), Q = b.pos; R.el.bolt(() => P, () => Q, 0.45, 1.2); this.strike(b, k, 0.8, { sky: true }); a = b; } }
 
   // слабый удар рукой: короткий плеск рядом с доской
@@ -207,7 +303,7 @@ export class Bend {
   burst(P, n, up) { const g = this.g; for (let i = 0; i < n; i++) { const a = R0() * 6.28, k = R0() * up; g.scn.spray(P.x + Math.cos(a), P.y + 0.5, P.z + Math.sin(a), Math.cos(a) * k + 9, 3 + R0() * up * 1.4, CZ + Math.sin(a) * k, 0.15 + R0() * 0.55, 1.2, i % 3 ? this.S.spray : null, 0.85, 11, 0.4); } g.audio.at(P, () => g.audio.splash(1)); g.shake = Math.max(g.shake, 0.7 * clamp(1 - P.distanceTo(g.r.pos) / 70, 0, 1)); }
 
   step(dt) {
-    if (!this.hand) return; const g = this.g, R = g.race; this.rocks.count = 0; this.rocks.visible = false; this.uT.value = g.t; this.jabT -= dt; const a = this.on;
+    this.balance(dt); this.duel(dt); if (!this.hand) return; const g = this.g, R = g.race; this.rocks.count = 0; this.rocks.visible = false; this.uT.value = g.t; this.jabT -= dt; const a = this.on;
     if (a) {
       const me = R.me;
       if (!this.usable() || me.ch !== a.ch || g.aim.on) { if (me && me.ch === a.ch) R.chg.end(me); this.close(); this.burst(this.hand.P[0].clone().add(me.pos), 30, 5); this.hand.busy = false; this.hand.m.visible = false; }
@@ -215,15 +311,17 @@ export class Bend {
         a.t += dt;
         if (me.pow.e > 0.02) { me.pow.e -= DRAIN * dt; a.k = Math.min(1, a.k + dt / LV[2]); }
         const lv = a.k >= 1 ? 3 : a.k >= LV[1] / LV[2] ? 2 : 1; if (lv !== a.lv) { a.lv = lv; g.audio.ring(); g.kick = Math.max(g.kick || 0, 0.2 * lv); } me.ch.k = a.k; me.ch.hx = clamp((a.cur.x - a.o.x) * 3.2, -1, 1); me.ch.hy = clamp((a.cur.y - a.o.y) * 3.2, -1, 1);
-        // рука ведёт воду в плоскости экрана вокруг героя
-        const cam = g.cam, X = V3().setFromMatrixColumn(cam.matrixWorld, 0), Y = V3().setFromMatrixColumn(cam.matrixWorld, 1), S = 6 + a.lv * 3;
-        const goal = V3(5 + a.lv, 2.4 + a.lv * 0.7, 0).addScaledVector(X, clamp((a.cur.x - a.o.x) * S * 2.2, -14, 14)).addScaledVector(Y, clamp((a.cur.y - a.o.y) * S * 2.2, -3, 14));
-        goal.x += Math.cos(g.t * 4.2) * (0.6 + a.lv * 0.35); goal.z += Math.sin(g.t * 4.2) * (0.6 + a.lv * 0.35); goal.y += Math.sin(g.t * 2.7) * 0.4;
+        // рука ведёт воду: куда показываешь, туда она и идёт, но не дальше досягаемости
+        const reach = this.reach(a.lv), T9 = this.trail[this.trail.length - 1], [nx, ny] = this.ndc(T9), pk = g.aim.pick(nx, ny, {});
+        const goal = pk && pk.w ? frame(pk.w, pk.x, pk.v, this.F).P.clone().sub(me.pos) : V3(reach * 0.7, 2, nx * 12);
+        const flat = Math.hypot(goal.x, goal.z); if (flat > reach) goal.multiplyScalar(reach / flat); goal.y = clamp(goal.y, -4, 14) + 1.6 + Math.sin(g.t * 2.7) * 0.3;
+        const was = V3().copy(this.head || goal); (this.head ||= goal.clone()).lerp(goal, 1 - Math.exp(-11 * dt)); goal.copy(this.head); const speed = was.distanceTo(this.head) / Math.max(dt, 1e-3);
+        this.whip(me, this.head.clone().add(me.pos), speed, a.lv, dt);
         const palm = V3(0, 1.25, 0), Bn = g.rig.bones; if (Bn && Bn.hF) { Bn.hF.getWorldPosition(palm); palm.add(Bn.hB.getWorldPosition(V3())).multiplyScalar(0.5).sub(me.pos); if (palm.length() > 3) palm.set(0, 1.25, 0); } me.ch.fp = g.fp;
-        this.hand.rise(goal, V3(-2.5 - a.lv, -0.5, 2 + Math.sin(g.t * 1.7) * 1.5), palm, a.lv, g.t, dt); this.show(this.hand, me.pos, 0.14 + 0.14 * a.lv + 0.1 * a.k, g.t);
+        this.hand.rise(goal, V3(-2.5 - a.lv, -0.5, 2 + Math.sin(g.t * 1.7) * 1.5), palm, a.lv, g.t, dt); this.show(this.hand, me.pos, 0.4 + 0.24 * a.lv + 0.15 * a.k, g.t);
         if (this.el === 'bolt' && R0() < dt * 14) { const P0 = palm.clone().add(me.pos), P1 = this.hand.P[(R0() * 20) | 0].clone().add(me.pos); R.el.bolt(() => P0, () => P1, 0.1, 0.45 + 0.2 * a.lv); }
         for (let i = 0; i < dt * 26 * a.lv; i++) { const q = this.hand.P[(R0() * N) | 0]; g.scn.spray(me.pos.x + q.x + R1() * 0.6, me.pos.y + q.y + R1() * 0.6, me.pos.z + q.z + R1() * 0.6, me.V + R1() * 3, R1() * 3, CZ + R1() * 3, 0.06 + R0() * 0.1, 0.5, this.S.spray, 0.8, 7, 0); }
-        const list = this.list(); this.tag.innerHTML = `${list.map((f) => this.S.names[f]).join(' → ')} · ${'I'.repeat(a.lv)}<br><small style="opacity:.75">отпусти — полетит по линии</small>`;
+        const list = this.list(); this.tag.innerHTML = `${list.map((f) => this.S.names[f] || FORMS[f]).join(' → ')} · ${'I'.repeat(a.lv)}<br><small style="opacity:.75">отпусти — полетит по линии</small>`;
         g.tk9 = Math.min(g.tk9 ?? 1, 0.72); this.draw(a, list);
         const q = this.fl; if (q) { const L = a.stroke[a.stroke.length - 1], d = this.last9 ? Math.hypot(L.x - this.last9.x, L.y - this.last9.y) / dt : 0; this.last9 = L; q.v += (Math.min(1, d * 0.7) - q.v) * Math.min(1, dt * 9); const T = g.audio.ctx.currentTime; q.F.Q.value = this.S.q; q.F.frequency.setTargetAtTime(this.S.f + 260 * a.lv + 1500 * q.v, T, 0.05); q.G.gain.setTargetAtTime(0.06 + 0.07 * a.k + 0.22 * q.v, T, 0.05); }
       }
@@ -232,10 +330,11 @@ export class Bend {
     for (const e of this.fx) { e.t += wdt; if (e.t < 0) continue; if (!e.step) e.step = this.start(e); if (e.step(wdt)) e.dead = true; }
     if (this.fx.some((e) => e.dead)) this.fx = this.fx.filter((e) => !e.dead);
   }
-  reset() { if (!this.hand) return; this.cancel(); this.fx = []; for (const s of this.pool) { s.busy = false; s.m.visible = false; } for (const w of this.walls) { w.busy = false; w.m.visible = false; } this.rocks.visible = false; }
+  reset() { this.th = null; this.guard = null; this.thWait = 8; if (!this.hand) return; this.cancel(); this.fx = []; for (const s of this.pool) { s.busy = false; s.m.visible = false; } for (const w of this.walls) { w.busy = false; w.m.visible = false; } this.rocks.visible = false; }
 
   // каждая форма возвращает функцию шага; true = закончилась
   start(e) {
+    if (e.f === 'zone') return (dt) => e.zone(dt, e.t);
     const g = this.g, R = g.race, me = R.me, { lv, pw, tg } = e, w = tg.w, F = this.F, sp = () => w.speed * 0.85, el = this.el;
     if (e.f === 'rise' && el !== 'water') { // каждая стихия разгоняется по-своему
       this.burst(me.pos.clone(), 30 + lv * 30, 4 + lv * 2);
@@ -253,6 +352,8 @@ export class Bend {
       this.burst(me.pos.clone(), 40 + lv * 40, 4 + lv * 3);
       return (dt) => { const k = e.t / (1.1 + lv * 0.3); if (k >= 1) { B(); return true; } A.forEach((q, i) => { if (!q) return; const side = i ? 1 : -1, H = (4 + lv * 3.5) * Math.sin(Math.PI * Math.min(1, k * 1.1)), goal = V3(-8 + 20 * k, H, side * (3 + lv * 1.4) * (1 - k * 0.55)); q.follow(goal, dt); q.u.uA.value = 1 - k * k; this.show(q, me.pos, 0.3 + 0.28 * lv, g.t); }); return false; };
     }
+    if (e.f === 'wall' && !e.hill) { e.hill = true; this.terrain(w, tg.x, lv, 0.3 + 0.16 * lv, 'Гора воды'); }
+    if (e.f === 'mass' && !e.hill) { e.hill = true; this.terrain(w, tg.x, lv, -(0.28 + 0.13 * lv), 'Провал'); }
     if (e.f === 'wall') {
       const W = this.walls.find((q) => !q.busy) || this.walls[0]; W.busy = true; let x = tg.x, life = 1.8 + lv * 0.7; const span = 0.22 + 0.13 * lv, v0 = clamp(tg.v - span, 0, 1), v1 = clamp(tg.v + span, 0, 1), H = (2.6 + lv * 2.4) * Math.min(1.3, pw), hit = new Set(), q = W.m.geometry.attributes.position;
       const base = Array.from({ length: 37 }, () => V3()); this.burst(frame(w, x, tg.v, F).P.clone(), 50 + lv * 30, 4 + lv * 2);
@@ -268,6 +369,10 @@ export class Bend {
         return false;
       };
     }
+    if (e.f === 'shield') return this.shield(e);
+    if (e.f === 'side') return this.side(e);
+    if (e.f === 'lift') return this.lift(e);
+    if (e.f === 'guard') return this.wallUp(e);
     if (e.f === 'jet') return this.path(e);
     if (e.tg && e.tg.w && e.f !== 'rise') this.sweep(frame(e.tg.w, e.tg.x, e.tg.v, this.F).P.clone(), 9);
     // вихрь и глыба летят из руки
