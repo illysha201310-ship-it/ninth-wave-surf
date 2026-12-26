@@ -1,5 +1,5 @@
 // Жестовая магия воды: каждая форма настоящими штрихами мыши, кадры и попадания. Плюс раскачка.
-{ const g = G9, C = D9.club, c = D9.save.career, L = []; c.on = true; c.tut = 6; c.els = ['water']; c.el = 'water'; for (const k of ['e1', 'e2', 'e3', 'e4']) c.seen['l_' + k] = 1; D9.useOwn(); C.start(window.EV || 'e3'); await new Promise((r) => setTimeout(r, 1800)); const R = g.race;
+{ const g = G9, C = D9.club, c = D9.save.career, L = []; c.on = true; c.tut = 6; const E9 = window.ELT || 'water'; c.els = [E9]; c.el = E9; for (const k of ['e1', 'e2', 'e3', 'e4']) c.seen['l_' + k] = 1; D9.useOwn(); C.start(window.EV || 'e3'); await new Promise((r) => setTimeout(r, 1800)); const R = g.race;
   { const o = console.error; console.error = (...a) => { errs9.push(a.join(' ').slice(0, 500)); o(...a); }; }
   D9.renderer.debug.checkShaderErrors = true;
   go9(6);
@@ -28,7 +28,7 @@
     if (!B.on) { L.push(name + ': сорвалось'); continue; }
     const got = B.list().join('>'), lv = B.on.lv; step(1); hits.push('жгут ' + B.hand.m.visible + ' par ' + (B.hand.m.parent === g.scene) + ' P0 ' + B.hand.P[0].toArray().map((v) => v.toFixed(1)) + ' pos ' + B.hand.pos.slice(0, 3).join(',') + ' me ' + me.pos.toArray().map((v) => v.toFixed(0)) + ' мир ' + (g.scn.world ? 'w' : '-') + ' layers ' + B.hand.m.layers.mask); shot9(name + '_a');
     if (foe) { foe.sh = null; const Sv = foe.pos.clone().project(g.cam); B.nx = Sv.x; B.ny = Sv.y; }
-    const ok = B.release(); step(14); shot9(name + '_m'); const T8 = B.fx.length && B.fx[B.fx.length - 1].tg; hits.push('цель=' + (T8 && T8.foe ? T8.foe.name : 'вода')); step(20); if (T8 && T8.foe) hits.push('d=' + (T8.foe.x - me.x).toFixed(0) + ' shot ' + (foe.pos.clone().project(g.cam).toArray().map((v) => v.toFixed(2)).join(','))); step(40); shot9(name + '_b'); step(120);
+    const ok = B.release(); step(14); shot9(E9 + '_' + name + '_m'); const T8 = B.fx.length && B.fx[B.fx.length - 1].tg; hits.push('цель=' + (T8 && T8.foe ? T8.foe.name : 'вода')); step(20); if (T8 && T8.foe) hits.push('d=' + (T8.foe.x - me.x).toFixed(0) + ' shot ' + (foe.pos.clone().project(g.cam).toArray().map((v) => v.toFixed(2)).join(','))); step(40); shot9(E9 + '_' + name + '_b'); step(120);
     L.push([name, 'как', got, 'ур', lv, ok ? 'пущено' : 'СБОЙ', hits.join(', ')].join(' '));
   }
   me.pow.e = 1; B.jabT = 0; L.push('удар ' + B.jab());

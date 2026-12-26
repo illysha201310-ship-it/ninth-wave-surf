@@ -65,7 +65,7 @@ export class Epic {
   // сила сорвалась или вышла: всё, что висело вокруг, падает или разлетается
   let(q, out) { for (const c of this.ch) if (c.hold === q) { c.hold = null; c.T = c.t + 3; if (out) { D.subVectors(c.p, q.pos); D.y = 0; D.normalize(); c.v.set((q.vx ?? 20) + D.x * (9 + 12 * R0()), 4 + 9 * R0(), CZ + D.z * (9 + 12 * R0())); } else c.v.set((q.vx ?? 20) * 0.8, 1, CZ); } }
   cast(e) {
-    const q = e.who, el = q.pow ? q.pow.el : q.el, g = this.g; if (!q.pos) return; this.init(); const near = q.pos.distanceTo(g.cam.position); this.let(q, true); if (near > 150) return; const P = E.copy(q.pos).setY(q.pos.y + (e.ult ? 2.9 : 1.3));
+    const q = e.who, el = q.pow ? q.pow.el : q.el, g = this.g; if (!q.pos) return; this.init(); const near = q.pos.distanceTo(g.cam.position); this.let(q, true); if (near > 150 || e.bend) return; const P = E.copy(q.pos).setY(q.pos.y + (e.ult ? 2.9 : 1.3));
     this.glow.add(q.pos, skin(el).h, e.ult ? { k: 2.4, T: 1.5, ring: 42, s: 1 } : { k: 0.9, T: 0.6, ring: 13, s: 0.6 });
     if (!e.ult) { this.hand(q, 'hF', A); this.pop(A, el, 2.6, 0.32); for (let i = 0; i < 6; i++) { B.copy(A); B.x += 3 + 4 * R0(); B.y += R1() * 1.6; B.z += R1() * 3; this.arc(A, B, el, 0.14 + 0.12 * R0(), 0.8, 0.8, q); } if (q.me) { this.dim = Math.max(this.dim, 0.22); this.at.copy(P); this.el = el; } return; }
     const k = 0.6 + 0.7 * (e.k ?? 1); this.at.copy(P); this.el = el; this.pop(P, el, 21 * k, 1.1); this.pop(P, el, 7 * k, 0.5); for (let i = 0; i < 20; i++) { const a = R0() * TAU, r = (9 + 17 * R0()) * k; B.set(P.x + Math.cos(a) * r, P.y + 7 * R1() + 3, P.z + Math.sin(a) * r); this.arc(P, R0() < 0.5 ? this.ground(B) : B, el, 0.35 + 0.5 * R0(), 0.75 + 0.5 * R0(), 0.6, q); }
