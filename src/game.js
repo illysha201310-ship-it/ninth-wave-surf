@@ -19,6 +19,7 @@ import { Aimer } from './targeting.js';
 import { Body } from './body.js';
 import { Race } from './race.js';
 import { Crew } from './crew.js';
+import { Escorts } from './escorts.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), PI = Math.PI, TAU = PI * 2, ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), damp = (a, b, l, dt) => a + (b - a) * (1 - Math.exp(-l * dt));
@@ -471,7 +472,7 @@ export class Game {
       const x = i ? -1 : 1; S.p.set(0.42 * x, 1.02, 0.25 * x); return S.p.lerp(TMP3.set(0.02 * x, 1.26, 0.19 * x).addScaledVector(S.d, on ? 0.6 : 0.72), S.k); });
     return out[0] || out[1] ? out : null;
   }
-  film(dt) { const C = this.crew, R = this.race, cam = this.cam, on = C.on && this.films !== false && R.on && R.kind !== 'lesson' && ((!R.go && R.cnt > 1.7 && C.near !== undefined && C.t > 0.25) || (R.over && R.endT > 0.55)); // прямой эфир: в большой момент (долгий полёт, попадание) и раз в 22 секунды на пару секунд смотрим камерой Пеликана
+  film(dt) { (this.escorts ||= new Escorts(this)).step(dt); const C = this.crew, R = this.race, cam = this.cam, on = C.on && this.films !== false && R.on && R.kind !== 'lesson' && ((!R.go && R.cnt > 1.7 && C.near !== undefined && C.t > 0.25) || (R.over && R.endT > 0.55)); // прямой эфир: в большой момент (долгий полёт, попадание) и раз в 22 секунды на пару секунд смотрим камерой Пеликана
     const air = C.on && this.films !== false && R.on && R.go && !R.over && R.kind !== 'lesson' && !(this.bend && this.bend.on) && !this.fp;
     this.liveT = (this.liveT ?? 8) - dt; this.live9 = Math.max(0, (this.live9 || 0) - dt); this.liveCd = Math.max(0, (this.liveCd || 0) - dt);
     const hits = (this.bend && this.bend.stat.hit) || 0, jump = this.r.state === 'air' && this.r.air && this.r.air.t > 0.9;

@@ -49,10 +49,13 @@ const SAY = {
   win: [[[T, 'ПОБЕДА! Я ПЛАЧУ, И ЭТО НЕ БРЫЗГИ!'], [K, 'Брызги тоже есть. Поздравляю, {я}.']], [[K, 'Первое место. Чистая работа.'], [T, 'ЧИСТАЯ?! ЭТО БЫЛО ВЕЛИКОЛЕПНО!']]],
   podium: [[[T, 'НА ПЬЕДЕСТАЛЕ! Он мокрый, но это ПЬЕДЕСТАЛ!']], [[K, 'Место {n}. Достойно. Плёнку посмотрим вместе.']]],
   tail: [[[T, 'Главное, что красиво!'], [K, 'Главное, что доехали. И красиво.']], [[K, 'Место {n}. Зато у нас прекрасный материал.']]],
+  two: [[[T, 'ДВЕ РУКИ! Вы это видели?! ДВЕ!'], [K, 'Два потока сразу. Это уже школа.']], [[K, 'Левая держит, правая бьёт. Красиво.'], [T, 'Я так умею! Крыльями!']]],
+  big: [[[T, 'ВОТ ЭТО УДАР! Весь океан подпрыгнул!']], [[K, 'Полная сила. Вода слушается.'], [T, 'А меня не слушается даже будильник!']], [[T, 'МОЩЬ! Камера, держи кадр!']]],
+  duel: [[[T, '{он} замахивается! СТЕНКУ, СТЕНКУ!']], [[K, '{он} атакует. Есть секунда на защиту.']]],
   calm: [[[K, 'В открытом море волна несёт движение, а вода почти остаётся на месте.'], [T, 'Как я в понедельник!']], [[T, 'А дельфины спят?'], [K, 'Половиной мозга. Вторая следит за дыханием. Учись.']], [[K, 'Горбатые киты поют часами, и песни у них меняются.'], [T, 'Я ТОЖЕ ТАК МОГУ!'], [K, 'Мы знаем.']], [[T, 'В прошлой жизни я был волной!'], [K, 'В прошлой жизни ты был яйцом.']], [[K, 'Доски гавайских вождей бывали длиннее пяти метров.'], [T, 'А ноги?'], [K, 'Обычные.']], [[T, 'Колибри, а ты волнуешься?'], [K, 'У меня пульс тысяча. Это от природы.']]],
 };
 // важность: 5 перебивает, 1 говорит только в тишине. cd: сколько секунд молчать об этом же
-const PR = { begin: [3, 60], go: [4, 60], dash: [2, 60], lead: [4, 14], pass: [3, 9], lost: [3, 12], rock: [4, 8], rocks: [4, 14], ice: [3, 12], fall: [4, 8], falls: [4, 14], hurt: [3, 11], strike: [3, 11], ult: [4, 14], ultFoe: [3, 16], meet: [3, 15], guard: [3, 12], counter: [4, 12], broke: [3, 14], bait: [3, 14], trick: [3, 9], again: [2, 20], combo: [2, 25], tube: [2, 26], hop: [2, 22], glide: [2, 26], giant: [2, 40], storm: [2, 60], fog: [2, 60], gust: [1, 40], whaleNear: [4, 20], whaleRide: [5, 14], whaleScared: [4, 20], breach: [5, 14], look: [4, 16], back: [2, 24], slow: [1, 40], last: [1, 60], near: [4, 90], close: [3, 24], win: [5, 60], podium: [5, 60], tail: [5, 60], calm: [0, 13] };
+const PR = { two: [4, 9], big: [3, 12], duel: [4, 9], begin: [3, 60], go: [4, 60], dash: [2, 60], lead: [4, 14], pass: [3, 9], lost: [3, 12], rock: [4, 8], rocks: [4, 14], ice: [3, 12], fall: [4, 8], falls: [4, 14], hurt: [3, 11], strike: [3, 11], ult: [4, 14], ultFoe: [3, 16], meet: [3, 15], guard: [3, 12], counter: [4, 12], broke: [3, 14], bait: [3, 14], trick: [3, 9], again: [2, 20], combo: [2, 25], tube: [2, 26], hop: [2, 22], glide: [2, 26], giant: [2, 40], storm: [2, 60], fog: [2, 60], gust: [1, 40], whaleNear: [4, 20], whaleRide: [5, 14], whaleScared: [4, 20], breach: [5, 14], look: [4, 16], back: [2, 24], slow: [1, 40], last: [1, 60], near: [4, 90], close: [3, 24], win: [5, 60], podium: [5, 60], tail: [5, 60], calm: [0, 13] };
 const NAME = { [T]: 'Цыпа', [K]: 'Колибри' };
 
 export class Broadcast {
@@ -60,8 +63,12 @@ export class Broadcast {
   reset() { this.cur = null; this.next = null; this.t = 0; this.quiet = 0; this.cd = {}; this.place = 0; this.pT = 0; this.slowT = 0; this.backT = 0; this.n = { rock: 0, fall: 0 }; this.lastTrick = ''; this.gap = 0; this.tubeT = 0; this.ui(null); }
   ui(l) { const f = this.g.ui.voice; if (f) f(l && { who: l.who, name: NAME[l.who], text: l.text }); }
   nm(q) { return q && !q.me ? q.name : (this.g.riderDef && this.g.riderDef.name) || 'Герой'; }
+  crowd(e) {
+    const A = this.g.audio, k = { two: 1.3, big: 1, hit: 0.8, pass: 0.5, lead: 0.7 }[e.type]; if (this.race.kind === 'lesson') return;
+    if (e.type === 'go') { A.siren(); A.crowdCheer(1); } else if (e.type === 'finish') { A.siren(true); A.crowdCheer(e.place === 1 ? 1.6 : 0.8); } else if (k) A.crowdCheer(k);
+  }
   hear(e) {
-    const g = this.g, R = this.race, me = (q) => !!(q && q.me), v = {}; if (R.kind === 'lesson' && e.type !== 'finish') return; const go = (k, o) => this.want(k, { ...v, ...o });
+    this.crowd(e); const g = this.g, R = this.race, me = (q) => !!(q && q.me), v = {}; if (R.kind === 'lesson' && e.type !== 'finish') return; const go = (k, o) => this.want(k, { ...v, ...o });
     switch (e.type) {
       case 'begin': this.reset(); this.first = true; break; // первая реплика ждёт, пока появится картинка
       case 'go': go('go'); break;
@@ -69,6 +76,7 @@ export class Broadcast {
       case 'crash': if (e.o && e.o.ice) go('ice'); else { this.n.rock++; go(this.n.rock > 2 ? 'rocks' : 'rock', { n: this.n.rock }); } break;
       case 'fall': this.n.fall++; go(this.n.fall > 2 ? 'falls' : 'fall', { n: this.n.fall }); break;
       case 'hit': if (me(e.who) && e.by && !me(e.by)) go('hurt', { он: this.nm(e.by) }); else if (me(e.by) && !me(e.who)) go('strike', { он: this.nm(e.who) }); break;
+      case 'two': go('two'); break; case 'big': go('big'); break; case 'duel': go('duel', { он: e.name }); break;
       case 'cast': if (e.ult) { const n = AB[e.id] ? AB[e.id].name : ''; if (me(e.who)) go('ult', { сила: big(n) }); else if (Math.abs(e.who.x - R.me.x) < 160) go('ultFoe', { он: this.nm(e.who), сила: n }); } break;
       case 'meet': if (e.P && e.P.distanceTo(g.r.pos) < 90) { const m = Array.isArray(MEETS) ? MEETS.find((q) => q.id === e.id) : MEETS[e.id]; go('meet', { сила: m ? m.name : 'Встреча' }); } break;
       case 'block': if (me(e.who)) go('guard'); break; case 'counter': if (me(e.who)) go('counter'); break;

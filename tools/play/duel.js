@@ -9,7 +9,7 @@
   }
   for (const wall of [true, false]) {
     while (g.r.state !== 'water') step(10); step(240); { const f = R.foes.find((q) => !q.out && !q.done) || R.foes[0]; R.goal = 1e5; f.out = f.done = false; f.w = me.w; f.r.x = me.x + 16; f.r.v = me.r.v; step(2); } while (g.r.state !== 'water') step(10); B.guard = null; B.th = null; B.thWait = 0; g.r.inv = 0; me.fx.inv = 0; for (let i = 0; i < 300 && !B.th; i++) { g.r.inv = 0; me.fx.inv = 0; g.step(1 / 60, { steer: 0, ...bot9() }); } if (!B.th) { L.push('удара не было'); continue; }
-    const s0 = { b: B.stat.block || 0, t: B.stat.took || 0 }; if (wall) B.fx.push({ t: 0, f: 'guard', lv: 2, pw: 1, dir: B.th.dir, tg: { w: me.w }, step: null }); let shot = false; for (let i = 0; i < 150 && B.th; i++) { g.r.inv = 0; me.fx.inv = 0; g.step(1 / 60, { steer: 0, ...bot9() }); if (!shot && B.th && B.th.t > 1.1) { shot = true; shot9('duel_hit' + (wall ? 'W' : '')); } }
+    const s0 = { b: B.stat.block || 0, t: B.stat.took || 0 }; if (!B.th) { const F2 = R.foes.find((q) => !q.out && !q.done); L.push('нет замаха: состояние ' + g.r.state + ', соперник в ' + (F2 ? F2.pos.distanceTo(me.pos).toFixed(0) : '-') + ' м, ждать ' + (B.thWait || 0).toFixed(1) + ', идёт ' + (R.on && R.go && !R.over)); } if (wall) B.fx.push({ t: 0, f: 'guard', lv: 2, pw: 1, dir: B.th.dir, tg: { w: me.w }, step: null }); let shot = false; for (let i = 0; i < 150 && B.th; i++) { g.r.inv = 0; me.fx.inv = 0; g.step(1 / 60, { steer: 0, ...bot9() }); if (!shot && B.th && B.th.t > 1.1) { shot = true; shot9('duel_hit' + (wall ? 'W' : '')); } }
     L.push((wall ? 'со стенкой' : 'без стенки') + ': отбил ' + ((B.stat.block || 0) - s0.b) + ' пропустил ' + ((B.stat.took || 0) - s0.t));
   }
   [L, errs9]; }

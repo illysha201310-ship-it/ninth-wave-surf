@@ -142,7 +142,7 @@ export class Bend {
     const way = this.way(lv), tg = this.aimed(list, lv), from = this.hand.P.map((q) => q.clone()), both = this.held().length > 1, pair = !both && this.two9 && g.t - (this.lastRel ?? -9) < 0.4; if (!both) R.chg.end(me); this.lastRel = g.t; const hand9 = this.hand, T0 = this.trail[0], T1 = this.trail[this.trail.length - 1], h = this.home(); this.close(); hand9.busy = false; hand9.m.visible = false;
     const k9 = Math.min(innerWidth, innerHeight);
     const dir = list[0] === 'side' ? Math.sign(T1[0] - T0[0]) || 1 : Math.sign((T0[0] + T1[0]) / 2 / k9 - h.x) || 1;
-    if (pair) { g.ui.toast('ДВЕ РУКИ!'); }
+    if (pair) { g.ui.toast('ДВЕ РУКИ!'); R.emit('two', { who: me }); } else if (lv === 3) R.emit('big', { who: me });
     if (pair || lv >= 2) (g.impact ||= new Impact(g)).hit(pair ? '#ff2bd6' : ['#19f6ff', '#19f6ff', '#ffd400'][lv - 1], pair ? 2 : lv - 1);
     list.forEach((f, i) => this.fx.push({ t: -i * 0.42, f, lv, pw: pair ? pw * 1.35 : pw, dir, tg: { ...tg }, way, from, step: null }));
     this.stat.cast++; g.kit.act('throwP', 0.45); g.rig.hit(-3 - lv * 2); if (lv === 3) { g.stop = 0.1; g.shake = Math.max(g.shake, 0.7); }
@@ -293,7 +293,7 @@ export class Bend {
       if ((this.thWait = (this.thWait ?? 5) - dt) > 0 || g.r.state !== 'water') return;
       const L = R.foes.filter((f) => !f.out && !f.done && f.pos.distanceTo(me.pos) < 70); if (!L.length) return;
       this.init(); this.dress('water'); const f = L[R0() * L.length | 0], q = this.take(); if (!q) return; q.busy = true; q.reset(V3()); const dir = this.sideOf(f.pos) || (R0() < 0.5 ? -1 : 1);
-      this.th = { f, q, dir, t: 0, from: f.pos.clone().sub(me.pos) }; g.ui.toast(`${f.d.name} бьёт ${dir < 0 ? 'слева' : 'справа'}: ставь стенку!`); g.audio.noise(500, 2400, 1.5, 0.3, 'bandpass'); return;
+      this.th = { f, q, dir, t: 0, from: f.pos.clone().sub(me.pos) }; g.ui.toast(`${f.d.name} бьёт ${dir < 0 ? 'слева' : 'справа'}: ставь стенку!`); R.emit('duel', { name: f.d.name }); g.audio.noise(500, 2400, 1.5, 0.3, 'bandpass'); return;
     }
     t.t += dt; const k = Math.min(1, t.t / 1.8), head = V3().copy(t.from).multiplyScalar(1 - k * k); head.y += 1.2 + Math.sin(Math.PI * k) * 5;
     t.q.follow(head, dt); t.q.u.uA.value = 1; this.show(t.q, me.pos, 0.55, g.t); this.th.head = head;
