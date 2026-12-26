@@ -80,7 +80,7 @@ export class Shaper {
     this.n = (this.n || 0) + 1; const am = this.amp || 1; if (!this.L.length && !this.dirty && am === this.am9) { this.live = false; return; } this.am9 = am; this.live = true;
     for (const w of this.waves) { const p = w.pr; p.g.set(p.h1); if (am !== 1) for (let i = 0; i < p.n; i++) p.g[i] *= 1 + (am - 1) * ss(0.35, 0.65, p.h1[i]); }
     for (const q of this.L) { q.t += dt; if (q.at) q.x = q.at(); const e = ss(0, q.rise, q.t) * (1 - ss(q.T - 1.4, q.T, q.t)), p = q.w.pr, i0 = Math.max(0, Math.floor((q.x - q.R - p.x0) / AS)), i1 = Math.min(p.n - 1, Math.ceil((q.x + q.R - p.x0) / AS)); for (let i = i0; i <= i1; i++) { const u = Math.abs(p.x0 + i * AS - q.x) / q.R; if (u < 1) p.g[i] = clamp(p.g[i] + q.dh * e * (1 - u * u) ** 2, 0.12, 2.1); } }
-    let mv = 0; const m = 1.5 * dt; for (const w of this.waves) { const { h, g, n } = w.pr; for (let i = 0; i < n; i++) { const d = g[i] - h[i]; if (d === 0) continue; if (Math.abs(d) < 1e-3) h[i] = g[i]; else { mv = 1; h[i] += clamp(d, -m, m); } } }
+    let mv = 0; for (const w of this.waves) { const { h, g, n } = w.pr, m = 1.5 * dt * Math.min(1, 12 / (w.H0 || 12)); /* чем выше вал, тем медленнее в долях: метры в секунду те же */ for (let i = 0; i < n; i++) { const d = g[i] - h[i]; if (d === 0) continue; if (Math.abs(d) < 1e-3) h[i] = g[i]; else { mv = 1; h[i] += clamp(d, -m, m); } } }
     this.L = this.L.filter((q) => q.t < q.T); this.dirty = this.L.length > 0 || mv > 0;
   }
 }

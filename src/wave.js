@@ -52,7 +52,7 @@ export function col(w, x, c = {}) {
   const tr = w.tr || 18; for (const s of w.tubes) ts = Math.max(ts, ss(s.x0, s.x0 + tr, x) * (1 - ss(s.x1 - tr, s.x1, x)));
   for (const s of w.ramps) { const t = (x - s.x0) / (s.x1 - s.x0); if (t > 0 && t < 1) r = Math.max(r, Math.sin(Math.PI * t) ** 2); }
   ts *= w.brk; r *= w.brk;
-  const S = w.H0 / 10, fl = w.pr ? prAt(w.pr, w.pr.st, x) : w.flo, sh = Math.max(1 - ss(14 * S, 130, d), ts, r, fl), st = Math.max(1 - ss(6 * S, 95, d), ts, r, fl), E = env(w, x) * w.amp * dmAt(w, x), left = ss(w.xp - 170, w.xp - 60, x), g = w.grow;
+  const S = w.H0 / 10, fl = w.pr ? prAt(w.pr, w.pr.st, x) : w.flo, sm = w.hol === 0, sh = sm ? Math.max(ts, r, fl) : Math.max(1 - ss(14 * S, 130, d), ts, r, fl), st = sm ? sh : Math.max(1 - ss(6 * S, 95, d), ts, r, fl), E = env(w, x) * w.amp * dmAt(w, x), left = ss(w.xp - 170, w.xp - 60, x), g = w.grow;
   c.d = d; c.r = r; c.st = st * g; c.g = g; c.E = E; c.x = x; c.b = bend(w, x);
   c.H = w.H0 * E * mix(0.5, (mix(0.42, 1, sh) + 0.3 * r) * (1 + 0.05 * Math.sin(x * 0.031 + w.p1)), g) + 0.02;
   // вода поделена между соседями ровно по середине ложбины: сдвиг гребня забираем из своей полосы, край стоит на месте
@@ -61,8 +61,8 @@ export function col(w, x, c = {}) {
   const live = w.brk * ss(0.25, 0.7, E);
   const q9 = (w.tr || 18) / 18 * (w.tr || 18) / 18; /* где вал ломается позади серфера: на арене плавно, без обрыва */
   c.h = Math.max((1 - ss(-7 * S * q9, 6 * S, d)) * w.hol * left, ts) * live;
-  c.h2 = Math.max(1 - ss(-w.tl * 0.8, -2, d), ts * 0.45);
-  c.k = (1 - ss(-w.tl - 12 * q9, -w.tl, d)) * left * w.brk;
+  c.h2 = sm ? ts * 0.45 : Math.max(1 - ss(-w.tl * 0.8, -2, d), ts * 0.45);
+  c.k = sm ? 0 : (1 - ss(-w.tl - 12 * q9, -w.tl, d)) * left * w.brk;
   return c;
 }
 
@@ -166,15 +166,15 @@ void col(float x){
     float t=(x-uRamps[i].x)/(uRamps[i].y-uRamps[i].x); if(t>0.&&t<1.){float s=sin(PI*t);r=max(r,s*s);}
   }
   ts*=uBrk;r*=uBrk; vec4 D=dmf(x); float fl=D.g<0.?uFlo:D.g;
-  float S=uH0/10.,sh=max(max(1.-ss(14.*S,130.,d),ts),max(r,fl)); gst=max(max(1.-ss(6.*S,95.,d),ts),max(r,fl))*uGrow;
+  float S=uH0/10.,sm=uHol==0.?1.:0.,sh=max(max((1.-ss(14.*S,130.,d))*(1.-sm),ts),max(r,fl)); gst=max(max((1.-ss(6.*S,95.,d))*(1.-sm),ts),max(r,fl))*uGrow;
   float ev=uSeg.y>uSeg.x?ss(uSeg.x,uSeg.x+100.,x)*(1.-ss(uSeg.y-110.,uSeg.y,x)):envF(uXp,uL,x);
   float E=ev*uAmp*D.r,left=ss(uXp-170.,uXp-60.,x); gb=bendF(uBend,uXp,x)+D.b; for(int i=0;i<3;i++)if(uShf[i].x!=0.)gb+=uShf[i].x*ss(uShf[i].y,uShf[i].z,x); gE=min(E*3.,1.);
   gH=uH0*E*mix(.5,(mix(.42,1.,sh)+.3*r)*(1.+.05*sin(x*.031+uP1)),uGrow)+.02;
   gEf=uEf-D.b;gEb=uEb+D.b; gW=min(max(gH*mix(3.1,uWs,gst),2.),gEf*.94); gWb=min(max(gH*2.5,3.),gEb*.94);
   float live=uBrk*ss(.25,.7,E);
   float q9=uTr*uTr/324.; gh=max((1.-ss(-7.*S*q9,6.*S,d))*uHol*left,ts)*live;
-  gh2=max(1.-ss(-uTl*.8,-2.,d),ts*.45);
-  gk=(1.-ss(-uTl-12.*q9,-uTl,d))*left*uBrk;
+  gh2=max((1.-ss(-uTl*.8,-2.,d))*(1.-sm),ts*.45);
+  gk=(1.-ss(-uTl-12.*q9,-uTl,d))*left*uBrk*(1.-sm);
 }
 float wf(float v){return v<VF?mix(1.,.3,ss(0.,VF,v)):v<VL?mix(.3,.1,(v-VF)/(VL-VF)):mix(.1,1.,ss(VL,1.,v));}
 vec2 bk(float z0,float y0,float o){float z=z0+(-gEb-z0)*o,e=(z-z0)/(1.4*gH);return vec2(z,y0*exp(-e*e));}

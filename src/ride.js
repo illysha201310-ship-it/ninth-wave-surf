@@ -1,6 +1,15 @@
 // Ядро езды по стене волны. Одно и то же для игрока и соперника: скорость даёт только гравитация, крюк волны и повороты.
 import * as THREE from '../vendor/three.module.js';
-import { VF, VL, ss, point } from './wave.js';
+import { VF, VL, ss, point, frame, newFrame, faceAt, bend } from './wave.js';
+// У подошвы вода широкая и плоская: чуть изменилась форма вала по ходу, и та же координата v оказывается на метры в стороне.
+// Доска не может уйти вбок дальше, чем успела проехать сама и чем унесла её волна; лишнее убираем, пересчитав v.
+const F9 = newFrame();
+export function hold9(r, w, x0, z0, dt) {
+  if (fOf(r.v) > 0.3 || !dt) return;
+  const z = frame(w, r.x, r.v, F9).P.z, want = z0 + (w.c * dt) + (bend(w, r.x) - bend(w, x0)), off = z - want, lim = (r.V || 0) * Math.abs(Math.sin(r.th || 0)) * dt * 1.6 + 0.12;
+  if (Math.abs(off) <= lim) return;
+  r.v = faceAt(w, r.x, want + Math.sign(off) * lim).v;
+}
 const P9 = new THREE.Vector3();
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), damp = (a, b, l, dt) => a + (b - a) * (1 - Math.exp(-l * dt));
 export const vOf = (f) => VF + f * (VL - VF), fOf = (v) => (v - VF) / (VL - VF);

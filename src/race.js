@@ -5,7 +5,7 @@ import { Minds } from './minds.js';
 import { poseOf } from './social.js';
 import * as THREE from '../vendor/three.module.js';
 import { VL, sea, stepWave, frame, newFrame, col, bend, inBand, faceAt, amb, ss } from './wave.js';
-import { rideCore, vOf, fOf } from './ride.js';
+import { rideCore, vOf, fOf, hold9 } from './ride.js';
 import { BOARDS, makeBoard } from './boards.js';
 import { makeRider } from './rider.js';
 import { TRACKS, buildTrack, CZ } from './track.js';
@@ -49,7 +49,7 @@ class Foe {
       Q.setFromAxisAngle(UP, -Math.atan2((a.z1 - a.z0) / a.T, a.vx) * (1 - k) + a.sp); Q.multiply(Q2.setFromAxisAngle(AZ, 0.35 * (0.5 - k))); this.q.slerp(Q, 1 - Math.exp(-12 * dt)); pose = k < 0.2 ? 'float' : k > 0.8 ? 'reach' : a.grab; if (k >= 1) { this.air = null; this.w = a.w; r.v = vOf(a.f1); r.V = a.vx * 0.98; r.th = -0.35; r.thv = 0; if (near) { this.splash(30); g.audio.at(this.pos, () => g.audio.splash(0.4)); } }
     } else {
       if (R.shape.live) hold(w, r, R.shape.n); const F = frame(w, r.x, r.v, this.F), f = fOf(r.v), st = this.steer(dt, w, f, F), m = this.mod(); this.st9 = st; if (e.spin > 0) this.spun = (this.spun || 0) + dt * 13; else if (this.spun) { const a = Math.round(this.spun / (2 * Math.PI)) * 2 * Math.PI; this.spun += (a - this.spun) * (1 - Math.exp(-9 * dt)); if (Math.abs(a - this.spun) < 0.03) this.spun = 0; }
-      { let q = e.spin > 0 ? 0 : st, x = null; if (this.xing && e.spin <= 0) { x = this.crossing(dt, w, f); if (this.w !== w) { w = this.w; frame(w, r.x, r.v, F); } q = clamp((x - r.th) * 3, -1, 1); } const O = { B: this.B, base: w.speed, up: e.sT <= 0, tube: F.c.h > 0.5, m, free: !!this.xing || onFlat(r.v) }; if (onBack(r.v)) { if (!this.xing) this.xing = -1, this.xt = 0; backCore(r, w, F, q, dt, O); r.v = Math.max(r.v, VL - 0.004); } else rideCore(r, w, F, q, dt, O); }
+      { let q = e.spin > 0 ? 0 : st, x = null; if (this.xing && e.spin <= 0) { x = this.crossing(dt, w, f); if (this.w !== w) { w = this.w; frame(w, r.x, r.v, F); } q = clamp((x - r.th) * 3, -1, 1); } const O = { B: this.B, base: w.speed, up: e.sT <= 0, tube: F.c.h > 0.5, m, free: !!this.xing || onFlat(r.v) }; if (onBack(r.v)) { if (!this.xing) this.xing = -1, this.xt = 0; backCore(r, w, F, q, dt, O); r.v = Math.max(r.v, VL - 0.004); } else { const x9 = r.x, z9 = frame(w, r.x, r.v, this.F9 ||= newFrame()).P.z; rideCore(r, w, F, q, dt, O); if (!this.xing) { hold9(r, w, x9, z9, dt); frame(w, r.x, r.v, F); } } }
       if (R.shape.live) mark(this.w, r, R.shape.n); else r.zw = null;
       if (!(this.xing > 0) && f > 0.93 && r.v < VL && r.th > 0) { r.th *= 0.8; r.v = Math.min(r.v, vOf(0.93)); }
       if (r.x - w.curl < -w.tl * 0.5 && !this.late) { this.late = true; r.V *= 0.8; this.falls++; } if (this.late) { r.x += (w.c + 26) * dt; if (r.x > w.curl + 8) this.late = false; } /* пена догнала: выносит вперёд плавно, а не скачком */ this.pos.copy(F.P); basis(F, r.th, Q); if (this.spun) Q.multiply(Q2.setFromAxisAngle(UP, this.spun)); Q.multiply(Q2.setFromAxisAngle(AX, -r.edge * 0.5)); this.q.slerp(Q, 1 - Math.exp(-(this.spun ? 30 : 14) * dt)); { const h = R.life.rise(w, F.P); this.rs = damp(this.rs || 0, h, 12, dt); } this.pos.addScaledVector(F.N, 0.09 + this.rs);

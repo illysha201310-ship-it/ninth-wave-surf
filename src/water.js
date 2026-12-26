@@ -133,7 +133,7 @@ export function createWater(scene, U) {
       else{float q=(v-VL)/(1.-VL);s=mix(.9*H,gEb,q*.3+.7*q*q);}
       vQ=vec2(x,s-uZ-b0); float th=smoothstep(VF-.04,VF+.10,v);
       vUp=(v<VL?clamp((v-VF)/(VL-VF),0.,1.):1.-ss(VL+.02,VL+.13,v))*g*ss(.6,3.,H); vLp=exp(-abs(v-VL)*60.)*g*ss(1.,4.,H);
-      vK=k*th*(1.-smoothstep(.84,.95,v))*ss(.3,2.,H); vBk=v>VL?ss(6.,-14.,x-uCurl)*uBrk*(1.-ss(VL+.05,.97,v))*ss(uXp-170.,uXp-60.,x)*g*ss(.3,2.,H):0.;
+      vK=k*th*(1.-smoothstep(.84,.95,v))*ss(.3,2.,H); vBk=v>VL&&uHol>0.?ss(6.,-14.,x-uCurl)*uBrk*(1.-ss(VL+.05,.97,v))*ss(uXp-170.,uXp-60.,x)*g*ss(.3,2.,H):0.;
       vec4 t1=textureLod(uN,vec2(x*.013,(s-uZ)*.013),0.),t2=textureLod(uN,vec2(x*.05+uT*.03,(s-uZ)*.05-uT*.05),0.),t3=textureLod(uN,vec2(x*.14-uT*.05,(s-uZ)*.14-uT*.1),1.);
       p+=n*vK*((t1.r-.45)*uH0*.55+(t2.r-.45)*uH0*.45+(t3.r-.45)*uH0*.14); n=normalize(n+vK*vec3(t2.b-.5,.0,t2.a-.5)*2.2);
       if(uDent.w>.01){ // вода прогибается под ударом и отдаёт его кольцом
