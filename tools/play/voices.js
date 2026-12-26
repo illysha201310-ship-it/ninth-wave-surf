@@ -1,0 +1,4 @@
+// голоса людей: рисуем речь в память и меряем высоту, темп, громкость. На слух это не проверка
+var g = G9, L = [], A = g.audio, line = 'Ты показал руками полметра. А доска шла ровно!'; if (!A.ctx) A.start && A.start(); var keep = [A.ctx, A.dst, A.nb, A.on];
+for (var id of ['tik', 'oma', 'ray', 'volt', 'mila', 'gus', 'pedro', 'mako']) { var o = new OfflineAudioContext(1, 44100 * 8, 44100); A.ctx = o; A.dst = o.destination; A.on = true; var nb = o.createBuffer(1, 44100, 44100), q = nb.getChannelData(0); for (var i = 0; i < q.length; i++) q[i] = Math.random() * 2 - 1; A.nb = nb; var T = A.babble(id, line), b = (await o.startRendering()).getChannelData(0), pk = 0, e = 0, n = 0; for (var v of b) { pk = Math.max(pk, Math.abs(v)); if (Math.abs(v) > 0.003) { e += v * v; n++; } } L.push([id, 'длина', +T.toFixed(2), 'пик', +pk.toFixed(2), 'громкость', +Math.sqrt(e / Math.max(1, n)).toFixed(3)]); }
+[A.ctx, A.dst, A.nb, A.on] = keep; L.push(errs9); L;

@@ -22,7 +22,10 @@ const ALL = [
 export const RIDERS = ALL.filter((r) => r.body === 'ape');
 // любой другой облик (соперники, жители) становится обезьяной: своя модель по имени, свои цвета костюма
 const APES = ['mo', 'piksi', 'gvozd', 'baron'];
-const asApe = (R) => { if (R.body === 'ape') return R; let h = 0; for (const c of String(R.id) + String(R.name)) h = (h * 31 + c.charCodeAt(0)) >>> 0; const base = ALL.find((q) => q.id === APES[h % 4]); return { ...base, id: R.id + '_ape', name: R.name, suit: R.suit || base.suit, suit2: R.suit2 || base.suit2 }; };
+// у каждого своё: тело, цвет шерсти, две краски одежды, глаза
+const FACE9 = { Ома: ['gvozd', '#c9c6d4', '#7a4fb8', '#ffd98a', '#8a5a2a'], Тик: ['mo', '#d89a4a', '#1fa3b5', '#fff1d6', '#3f8f9a'], Рэй: ['baron', '#26304f', '#22357f', '#8fe6ff', '#4f9fe0'], Бруно: ['gvozd', '#7a4a2a', '#d8402a', '#ffe9c4', '#6a4020'], Мила: ['piksi', '#c08448', '#12a57c', '#ffe05c', '#4a9a5a'], Гус: ['baron', '#1c2128', '#dfe8ee', '#ffb12b', '#8a94a0'], Уголёк: ['mo', '#2c282c', '#f0602a', '#ffd27a', '#e08030'], Вольт: ['mo', '#4a4f8f', '#f7cf2a', '#5a78f0', '#c8a020'],
+  'Дон Педро': ['gvozd', '#c9954e', '#2f9e44', '#ffe066', '#7a5a20'], Фрида: ['piksi', '#8a2e38', '#18b0c8', '#ffb12b', '#3a9ab0'], Аура: ['piksi', '#efe0bc', '#7fe0b4', '#fff6dc', '#58b08a'], Зефа: ['mo', '#efe0bc', '#4fb8a0', '#fff6dc', '#58b08a'], Мако: ['gvozd', '#3a363c', '#e8351f', '#ffe05c', '#d0a020'], Кора: ['piksi', '#c84a20', '#4a2228', '#ff9a3c', '#d08030'], Юнь: ['baron', '#e2e8ee', '#a9d6ee', '#ffffff', '#6fb7e6'], Тея: ['piksi', '#6a4aa8', '#8a5ae0', '#ffd98a', '#a070e0'], Нерей: ['gvozd', '#8fb4c0', '#163a58', '#ffd98a', '#4fc0d0'], Рыбак: ['gvozd', '#7a6a5a', '#e8e0cc', '#5b7fa3', '#5a7a8a'] };
+const asApe = (R) => { if (R.body === 'ape') return R; const q = FACE9[R.name]; let h = 0; for (const c of String(R.id) + String(R.name)) h = (h * 31 + c.charCodeAt(0)) >>> 0; const base = ALL.find((z) => z.id === (q ? q[0] : APES[h % 4])); return { ...base, id: R.id + '_ape', name: R.name, suit: q ? q[2] : R.suit || base.suit, suit2: q ? q[3] : R.suit2 || base.suit2, own: q ? { fur: q[1], was: base.fur, a: q[2], b: q[3], iris: q[4] } : null }; };
 
 // соперники: те же звери, другой характер
 export const RIVALS = [

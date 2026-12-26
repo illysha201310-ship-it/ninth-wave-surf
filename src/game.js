@@ -32,6 +32,7 @@ const LV = Object.fromEntries(SKILLS.map(([k, l]) => [k, l])), NAMES = Object.fr
 function blob() { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), g = x.createRadialGradient(128, 128, 0, 128, 128, 128); g.addColorStop(0, '#fff'); g.addColorStop(0.45, 'rgba(255,255,255,.8)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 256); return new THREE.CanvasTexture(c); }
 
 const PLAIN = new Set(['Срез с гребня', 'Нижний поворот', 'Спутная струя', 'Спуск с гребня', 'Течение', 'Карв', 'Оттеснил', 'Перелёт', 'Пауэрслайд']);
+const INK9 = [new THREE.Vector3(1.9, 1.95, 2), new THREE.Vector3(0.5, 0.56, 0.62)]; // брызги в потоке: белое и тушь
 export class Game {
   constructor(scene, cam, scn, ui, audio) {
     Object.assign(this, { scene, cam, scn, ui, audio }); this.crew = new Crew(this); this.F = newFrame(); this.t = 0; this.mode = 'menu';
@@ -131,7 +132,7 @@ export class Game {
   reward(n) { this.stars += n; this.ui.toast(`Морские звёзды: +${n}`); this.gift && this.gift(n); }
   rumble(k) { if (this.buzz) this.buzz(k); }
   pullBoard() { this.world.pullBoard(); }
-  addFlow(a) { if (this.flowT <= 0) { const was = this.flow; this.flow = Math.min(1, this.flow + a); if (was < 1 && this.flow >= 1) { this.ui.announce('ПОТОК ГОТОВ', 'flow'); this.audio.ring(); } } }
+  addFlow(a) { if (this.flowT <= 0) { const was = this.flow; this.flow = Math.min(1, this.flow + a); if (was < 1 && this.flow >= 1 && !this.race.on) { this.ui.announce('ПОТОК ГОТОВ', 'flow'); this.audio.ring(); } } }
   trick(name, pts, { quiet = false, note = '' } = {}) {
     if (this.race.on && this.race.kind === 'trick' && PLAIN.has(name)) { pts *= 0.12; quiet = true; } // на заезде трюков езда по стене почти не стоит очков
     const rep = this.recent.filter((n) => n === name).length; this.recent.push(name); if (this.recent.length > 6) this.recent.shift();
@@ -157,7 +158,7 @@ export class Game {
     if (this.ride) { const w = this.w, S = w.H0 / 10, d = r.x - w.curl, want = 9 + 6 * S; this.base = w.speed; let cv = w.speed * (1 + clamp((d - want) * 0.02 / Math.sqrt(S), inp.down ? -0.2 : -0.34, r.age < 4 ? 1.4 : 0.6)); if (r.qte) cv = Math.min(cv, r.V * 0.9); if (r.state === 'air') cv = Math.min(cv, r.vel.x * 0.97); if (r.inv > 0 && d < want) cv *= 0.6; if (this.kit.id === 'ice' && this.kit.ut > 0) cv = Math.min(cv, d < want ? 0 : cv); w.cv = cv; }
     for (const w of sea.waves) { if (w !== this.w) { w.cv = w.speed * 0.97; if (r.state === 'sea' && w.owner == null && this.mode !== 'menu') { const gap = r.z - w.Z, dx = r.x - w.xp; if (gap > -5 && gap < 120 && dx > -160 && dx < 500) w.cv = clamp((r.x - 26 - w.H0 * 0.5 - w.curl) * 0.5, 0, w.cv); } } if (!race) stepWave(w, wd); } if (race) { this.race.curls(wd); for (const w of this.race.waves) stepWave(w, wd); } else this.schedule();
     if (r.state === 'water') this.water(dt, inp); else if (r.state === 'air') this.air(dt, inp); else if (r.state === 'under') this.under(dt, inp); else if (r.state === 'sea') this.sea(dt, inp); else if (r.state === 'foot') this.world.foot(dt, inp); else if (r.state === 'dive') this.world.dive(dt, inp);
-    if (race) this.race.post(dt); if (open) this.world.step(dt, inp); else if (!this.spot.trial && !this.spot.legends) this.stepRivals(wd); this.wake(dt); this.place(dt); if (this.mode !== 'menu') this.stepItems(); if (!race) this.nav(); this.crew.step(real); if (race && this.race.go !== undefined) this.race.cast.step(real); this.camera(real, inp); if (race) this.race.draw();
+    if (race) this.race.post(dt); this.race.zone?.step(real); this.soul?.step(real); if (open) this.world.step(dt, inp); else if (!this.spot.trial && !this.spot.legends) this.stepRivals(wd); this.wake(dt); this.place(dt); if (this.mode !== 'menu') this.stepItems(); if (!race) this.nav(); this.crew.step(real); if (race && this.race.go !== undefined) this.race.cast.step(real); this.camera(real, inp); if (race) this.race.draw();
     { const d = this.dn, u = this.scn.U.uDent; if (d && d.t < 1.2) { d.t += dt; u.value.set(d.p.x, d.p.y, d.p.z, d.k); d.p.x += (this.w ? 0 : 0); d.p.z += (this.w ? this.w.c : 0) * (this.wdt ?? dt); this.scn.U.uDentT.value = d.t; } else u.value.w = 0; }
     this.scn.update(dt, this.t, this.cam, r.pos, this.w, r.state === 'under' && this.below);
     this.life.step(dt); this.deep.step(dt); this.stage.step(dt);
@@ -332,7 +333,7 @@ export class Game {
     const F = this.F; F.P.copy(r.pos); F.N.set(0, -si, -co); F.V.set(0, -co, si); F.X.set(1, 0, 0); r.nrm = NRM.copy(F.N); r.th = 0.95 * Math.sin(Math.min(1, 0.35 + L.k) * PI * 0.62);
   }
   loopRide(dt, inp) { const r = this.r, L = r.loop, w = this.w; L.k += dt / L.T; r.V = damp(r.V, this.base * 1.05, 2, dt); r.x += r.V * dt; this.inTube = true; r.jh = inp.jump; if (L.k >= 1) { L.k = 1; this.loopPos(); const old = r.pos.clone(); r.loop = null; r.v = vOf(0.02); r.th = 0.35; r.V = this.base * 1.3; frame(w, r.x, r.v, this.F); r.pos.copy(this.F.P); this.glide(old, 0.3, 0); this.trick('Петля в трубе', 1500); this.audio.cheer(); this.fan(this.F, 90, 1, 1.4); this.rig.hit(3); return; } this.loopPos(); this.addOff(); this.fan(this.F, Math.ceil(dt * 220), 1, 0.8); }
-  tint(tr) { return this.flowT > 0 ? FLOWC[(this.t * 14 | 0) % 3] : this.board.emissive ? (tr ? this.trailC : this.sprC) : this.scn.foamC; }
+  tint(tr) { return this.race.zone?.on ? INK9[(this.t * 9 | 0) % 2] : this.flowT > 0 ? FLOWC[(this.t * 14 | 0) % 3] : this.board.emissive ? (tr ? this.trailC : this.sprC) : this.scn.foamC; }
   snap(n, p) { this.trick(n, p * (this.board.id === 'fish' ? 1.5 : 1)); this.fan(this.F, 110, 1, 1.7); this.audio.splash(0.5); this.shake = Math.max(this.shake, 0.25); this.r.snapT = 0.35; }
   fan(F, n, sg = 1, k = 1) { const r = this.r, c = this.tint(), wc = this.w ? this.w.c : 0; for (let i = 0; i < n; i++) { const a = 2 + Math.random() * 7 * k; this.scn.spray(r.pos.x - Math.random() * 1.2, r.pos.y + 0.05, r.pos.z, r.V * (0.3 + Math.random() * 0.3) - F.V.x * a, F.N.y * a * 0.7 - F.V.y * a * sg * 0.75 + 1.5, wc + F.N.z * a * 0.7 - F.V.z * a * sg * 0.75, 0.07 + Math.random() * 0.2 * k, 0.6 + Math.random() * 0.7, c); } if (n > 20) for (let i = 0; i < n / 7; i++) { const a = 2 + Math.random() * 6 * k; this.scn.splash.clump(r.pos.x - Math.random(), r.pos.y + 0.1, r.pos.z, r.V * (0.35 + Math.random() * 0.25) - F.V.x * a, F.N.y * a * 0.7 - F.V.y * a * sg * 0.7 + 2, wc + F.N.z * a * 0.7 - F.V.z * a * sg * 0.7, 0.16 + Math.random() * 0.3 * k, 0.5 + Math.random() * 0.5, c); } }
   launch(F, lip, charge, vyF) {

@@ -8,6 +8,14 @@ export const clip = (s) => { let x = 2166136261; for (let i = 0; i < s.length; i
 const T = 'tsypa', K = 'kolibri', R0 = Math.random, big = (s) => (s || '').toUpperCase();
 // {я} герой, {он} соперник, {сила} способность, {трюк} трюк, {n} число. Вариант: одна реплика или разговор двоих
 const SAY = {
+  known: [[[T, '{я} снова на воде! ПОМНИТЕ {дело}?!'], [K, 'Помню. Я веду архив. Цыпа ведёт себя.']], [[K, 'На воде {я}. Из недавнего: {дело}.'], [T, 'Я ТОГДА ПЛАКАЛ! ДВАЖДЫ!']], [[T, 'Это же {кличка}! Я узнал по доске! И ПО ТАБЛИЧКЕ!'], [K, 'Табличку держишь ты.']], [[K, 'В прошлый раз мы видели {дело}. Посмотрим, случайность ли это.'], [T, 'Я в случайности не верю! Я верю в крекеры!']]],
+  zone: [[[T, 'СМОТРИТЕ НА ГЛАЗА! ЭТО ПОТОК!'], [K, 'Тише. Не спугни.']], [[K, 'Вот оно. Ни одного лишнего движения.'], [T, 'я шёпотом: АААА']], [[T, 'Время остановилось? Нет? А У МЕНЯ ОСТАНОВИЛОСЬ!']]],
+  zoneEnd: [[[K, 'Поток ушёл. Теперь можно дышать.'], [T, 'А ДО ЭТОГО БЫЛО НЕЛЬЗЯ?!']], [[T, 'Я не моргал всё это время! Глаза сухие, как шутки Колибри!']]],
+  bossIn: [[[T, 'ЭТО ХОЗЯИН! Он больше нашей студии!'], [K, 'У нас нет студии. Мы на пеликане.']], [[K, 'Хозяин Девятого вала. Три фазы, восемь щупалец, ноль манер.']]],
+  bossOut: [[[T, 'ОН УХОДИТ! ОН ПРАВДА УХОДИТ! Я ВИДЕЛ ЭТО СВОИМИ ПЕРЬЯМИ!'], [K, 'Девятый вал усмирён. Дай мне секунду. Это брызги.'], [T, 'Колибри ПЛАЧЕТ!']]],
+  golden: [[[T, 'ЗОЛОТОЙ КОНЁК! Лови! ЛОВИ-ЛОВИ!'], [K, 'Он не золотой. Он просто богат.']]],
+  wash: [[[T, 'НЕТ! Куда?! Там же ПЕСОК!'], [K, 'Песок тоже участник соревнований.']], [[K, 'Высадка состоялась. Без доски, но состоялась.'], [T, 'Я уже лечу обнимать!']]],
+  lastOne: [[[T, 'ОДНО СЕРДЦЕ! ОДНО! Я ОТДАМ СВОЁ!'], [K, 'Оно у тебя с горошину. Но жест хороший.']], [[K, 'Последнее сердце. Умные плывут домой.'], [T, 'А СМЕЛЫЕ?!'], [K, 'Смелые потом пьют суп лёжа.']]],
   begin: [[[T, 'Доброе утро, океан! С вами Цыпа!'], [K, 'И Колибри. Кто-то должен следить за фактами.']], [[K, 'Выходим в эфир. Цыпа, дыши.'], [T, 'Я ДЫШУ! Я ОЧЕНЬ ДЫШУ!']], [[T, '{я} на старте! У меня перья дыбом!'], [K, 'Это пух. Он у тебя всегда дыбом.']], [[K, 'Вода тёплая, ветер ровный. Цыпа уже охрип.'], [T, 'Я РАЗМИНАЛСЯ!']]],
   go: [[[T, 'ПОЕХАЛИ! Вода кипит, и я тоже!']], [[T, 'СТАРТ! Держите меня, я на птице!']], [[T, 'ПОШЛИ-ПОШЛИ-ПОШЛИ!']], [[K, 'Старт. Дальше только вода и решения.']]],
   dash: [[[K, 'Чистая реакция на старте. Остальные ещё думают.']], [[T, 'Как из пушки! Только мокрой!']]],
@@ -57,7 +65,7 @@ const SAY = {
   calm: [[[K, 'В открытом море волна несёт движение, а вода почти остаётся на месте.'], [T, 'Как я в понедельник!']], [[T, 'А дельфины спят?'], [K, 'Половиной мозга. Вторая следит за дыханием. Учись.']], [[K, 'Горбатые киты поют часами, и песни у них меняются.'], [T, 'Я ТОЖЕ ТАК МОГУ!'], [K, 'Мы знаем.']], [[T, 'В прошлой жизни я был волной!'], [K, 'В прошлой жизни ты был яйцом.']], [[K, 'Доски гавайских вождей бывали длиннее пяти метров.'], [T, 'А ноги?'], [K, 'Обычные.']], [[T, 'Колибри, а ты волнуешься?'], [K, 'У меня пульс тысяча. Это от природы.']]],
 };
 // важность: 5 перебивает, 1 говорит только в тишине. cd: сколько секунд молчать об этом же
-const PR = { two: [4, 9], big: [3, 12], duel: [4, 9], begin: [3, 60], go: [4, 60], dash: [2, 60], lead: [4, 14], pass: [3, 9], lost: [3, 12], rock: [4, 8], rocks: [4, 14], ice: [3, 12], fall: [4, 8], falls: [4, 14], hurt: [3, 11], strike: [3, 11], ult: [4, 14], ultFoe: [3, 16], meet: [3, 15], guard: [3, 12], counter: [4, 12], broke: [3, 14], bait: [3, 14], trick: [3, 9], again: [2, 20], combo: [2, 25], tube: [2, 26], hop: [2, 22], glide: [2, 26], giant: [2, 40], storm: [2, 60], fog: [2, 60], gust: [1, 40], whaleNear: [4, 20], whaleRide: [5, 14], whaleScared: [4, 20], breach: [5, 14], look: [4, 16], back: [2, 24], slow: [1, 40], last: [1, 60], near: [4, 90], close: [3, 24], win: [5, 60], podium: [5, 60], tail: [5, 60], calm: [0, 13] };
+const PR = { known: [3, 60], zone: [5, 20], zoneEnd: [3, 40], bossIn: [5, 60], bossOut: [5, 60], golden: [4, 40], wash: [5, 60], lastOne: [4, 30], two: [4, 9], big: [3, 12], duel: [4, 9], begin: [3, 60], go: [4, 60], dash: [2, 60], lead: [4, 14], pass: [3, 9], lost: [3, 12], rock: [4, 8], rocks: [4, 14], ice: [3, 12], fall: [4, 8], falls: [4, 14], hurt: [3, 11], strike: [3, 11], ult: [4, 14], ultFoe: [3, 16], meet: [3, 15], guard: [3, 12], counter: [4, 12], broke: [3, 14], bait: [3, 14], trick: [3, 9], again: [2, 20], combo: [2, 25], tube: [2, 26], hop: [2, 22], glide: [2, 26], giant: [2, 40], storm: [2, 60], fog: [2, 60], gust: [1, 40], whaleNear: [4, 20], whaleRide: [5, 14], whaleScared: [4, 20], breach: [5, 14], look: [4, 16], back: [2, 24], slow: [1, 40], last: [1, 60], near: [4, 90], close: [3, 24], win: [5, 60], podium: [5, 60], tail: [5, 60], calm: [0, 13] };
 const NAME = { [T]: 'Цыпа', [K]: 'Колибри' };
 
 export class Broadcast {
@@ -73,7 +81,7 @@ export class Broadcast {
     this.crowd(e); const g = this.g, R = this.race, me = (q) => !!(q && q.me), v = {}; if (R.kind === 'lesson' && e.type !== 'finish') return; const go = (k, o) => this.want(k, { ...v, ...o });
     switch (e.type) {
       case 'begin': this.reset(); this.first = true; break; // первая реплика ждёт, пока появится картинка
-      case 'go': go('go'); break;
+      case 'go': go('go'); break; case 'zone': if (e.on) go('zone'); else if (!e.hit) go('zoneEnd'); break; case 'sea': go(e.k); break;
       case 'pass': if (e.place === 1) go('lead'); else go('pass', { он: this.nm(e.by) }); break;
       case 'crash': if (e.o && e.o.ice) go('ice'); else { this.n.rock++; go(this.n.rock > 2 ? 'rocks' : 'rock', { n: this.n.rock }); } break;
       case 'fall': this.n.fall++; go(this.n.fall > 2 ? 'falls' : 'fall', { n: this.n.fall }); break;
@@ -99,7 +107,7 @@ export class Broadcast {
     const A = SAY[k].map((s, i) => [k + i, s]), all = A, L = all.filter(([id]) => !this.used.includes(id)), P = L.length ? L : all, q = P[R0() * P.length | 0]; this.used.push(q[0]); if (this.used.length > 26) this.used.shift(); return q[1]; }
   line(d) { const [who, raw] = d.lines[d.i], text = raw.replace(/\{([^}]+)\}/g, (_, k) => (k === 'я' ? this.nm() : d.v[k] ?? '')), T9 = Math.max(1.5, 0.75 + text.length * 0.052); d.end = this.t + T9; d.t0 = this.t; this.ui({ who, text }); this.stat.said++; this.stat.by[who] = (this.stat.by[who] || 0) + 1; (this.log ||= []).push(`${NAME[who]}: ${text}`); if (this.log.length > 60) this.log.shift(); const len = this.g.audio.speak(who, text, d.p >= 4 ? 1.15 : 1); if (this.g.crew) this.g.crew.say(who, Math.max(T9 * 0.8, len || 0)); }
   step(dt) {
-    const g = this.g, R = this.race, r = g.r, me = R.me; this.t += dt; if (this.first && this.t > 0.7) { this.first = false; this.want('begin'); } if (R.go && !R.over && R.kind !== 'lesson') this.watch(dt);
+    const g = this.g, R = this.race, r = g.r, me = R.me; this.t += dt; if (this.first && this.t > 0.7) { this.first = false; const q9 = g.soul && R.kind !== 'lesson' && R0() < 0.75 && g.soul.known(); if (q9) this.want('known', q9); else this.want('begin'); } if (R.go && !R.over && R.kind !== 'lesson') this.watch(dt);
     const d = this.cur; if (d) { if (this.t < d.end) return; if (++d.i < d.lines.length && !(this.next && this.next.p >= 4)) { this.line(d); return; } this.cur = null; this.gap = this.set === 1 ? 3.2 : 1.3; this.ui(null); this.quiet = 0; return; }
     this.gap -= dt; this.quiet += dt; let n = this.next; if (n && this.t - n.at > 2.6) { this.stat.drop++; n = this.next = null; } if (!n || (this.gap > 0 && n.p < 4)) return;
     this.next = null; this.cd[n.k] = this.t + PR[n.k][1]; this.cur = { ...n, lines: this.choose(n.k), i: 0 }; this.line(this.cur); void me; void r;

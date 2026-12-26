@@ -361,7 +361,7 @@ export class Bend {
       if (!this.usable() || me.ch !== a.ch || g.aim.on) { if (me && me.ch === a.ch) R.chg.end(me); this.close(); this.burst(this.hand.P[0].clone().add(me.pos), 30, 5); this.hand.busy = false; this.hand.m.visible = false; }
       else {
         a.t += dt;
-        if (me.pow.e > 0.02) { me.pow.e -= DRAIN * dt; a.k = Math.min(1, a.k + dt / LV[2]); }
+        if (me.pow.e > 0.02) { me.pow.e -= DRAIN * dt; a.k = Math.min(1, a.k + dt * (R.zone ? R.zone.charge : 1) / LV[2]); }
         const lv = a.k >= 1 ? 3 : a.k >= LV[1] / LV[2] ? 2 : 1; if (lv !== a.lv) { a.lv = lv; g.audio.ring(); g.kick = Math.max(g.kick || 0, 0.2 * lv); } me.ch.k = a.k; me.ch.hx = clamp((a.cur.x - a.o.x) * 3.2, -1, 1); me.ch.hy = clamp((a.cur.y - a.o.y) * 3.2, -1, 1);
         // рука ведёт воду: куда показываешь, туда она и идёт, но не дальше досягаемости
         const reach = this.reach(a.lv), T9 = this.trail[this.trail.length - 1], [nx, ny] = this.ndc(T9), pk = g.aim.pick(nx, ny, {});
