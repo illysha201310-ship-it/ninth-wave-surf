@@ -1,6 +1,5 @@
 // Весь звук рождается в коде: океан, всплески и своя музыка: море, гонка, вызов, Девятый вал
 import { clip } from './broadcast.js';
-import { CLIPS } from './voicelist.js';
 const hz = (m) => 440 * 2 ** ((m - 69) / 12);
 // roots: по такту на число. arp: рисунок восьмыми поверх аккорда. Жар (heat 0..1) добавляет слои: чем ближе соперник и финиш, тем плотнее
 const MOOD = {
@@ -35,11 +34,9 @@ export class Audio {
   }
   // громкость: океан, эффекты, голоса
   level(k, v) { (this.vol ||= { amb: 1, fx: 1, voice: 1 })[k] = v; if (this.ctx) this['b_' + k].gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
-  // птичья речь: слог за слогом, высота идёт за знаками. mode: chirp, speech (голос браузера, только местный), mute
+  // птичья речь: слог за слогом, высота идёт за знаками. mode: chirp, mute
   speak(who, text, k = 1) {
     const chick = who === 'tsypa', c = this.ctx, mode = this.voice || 'chirp'; if (!c || !this.on || mode === 'mute' || !(this.vol.voice > 0.01)) return 0;
-    if (mode === 'speech' && CLIPS.has(clip(text))) { this.vo?.pause(); const u = (this.vo = new window.Audio('voice/' + clip(text) + '.mp3')); u.volume = Math.min(1, this.vol.voice * (this.vol.all ?? 1) * k); u.play().catch(() => {}); this.spoken = (this.spoken || 0) + 1; return Math.max(1.5, text.length * 0.065); }
-    if (mode === 'speech' && window.speechSynthesis) { const L = speechSynthesis.getVoices().filter((v) => /^ru/i.test(v.lang) && v.localService); if (L.length) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text.toLowerCase()); u.lang = 'ru-RU'; u.voice = L[chick ? 0 : L.length - 1]; u.pitch = chick ? 2 : 1.25; u.rate = chick ? 1.35 : 1.12; u.volume = Math.min(1, this.vol.voice); speechSynthesis.speak(u); return text.length * 0.06; } }
     const V = /[аеёиоуыэюя]/i, L = text.split(''), n0 = L.filter((q) => V.test(q)).length, st = chick ? 0.088 : 0.108, o = this.dst; let t = 0.02, i = 0; this.dst = this.b_voice; try { for (const q of L) { if (/[ ]/.test(q)) t += st * 0.35; else if (/[.,:]/.test(q)) t += st * 1.6; else if (/[!?]/.test(q)) t += st * 1.1; if (!V.test(q) || i > 22) continue; const loud = q === q.toUpperCase() && q !== q.toLowerCase() ? 1.25 : 1, u = i / Math.max(1, n0 - 1), h = 'аоуэыяёюеи'.indexOf(q.toLowerCase()) * (chick ? 34 : 15), up = text.endsWith('?') ? 1 + 0.35 * u : 1 - 0.14 * u; i++; if (chick) { const f = (1180 + h + Math.random() * 130) * up * loud; this.tone(f, 0.082, 0.085 * k * loud, 'triangle', t, f * 1.32); this.tone(f * 2.01, 0.05, 0.022 * k, 'sine', t, f * 2.5); } else { const f = (560 + h + Math.random() * 40) * up; this.tone(f * 1.06, 0.10, 0.075 * k, 'sine', t, f * 0.93); this.tone(f * 3.02, 0.035, 0.018 * k, 'triangle', t, f * 2.8); } t += st * (0.92 + 0.2 * Math.random()); } } finally { this.dst = o; } return t;
   }
   // звук из точки: громкость по расстоянию, сторона по камере

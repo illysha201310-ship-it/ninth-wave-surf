@@ -31,16 +31,17 @@ export const KIND = {
 
 // трасса → направления. def.lanes: { l: ['roll', ...], m: [...], r: [...] }. Седловины у соседей стоят вразбег: рядом всегда есть живая волна
 export function buildArena(def, rnd = Math.random) {
-  const HK = { l2: 1.24, l: 1.36, m: 1, r: 0.7, r2: 0.86 }, SK = { l2: 1.05, l: 1.03, m: 1, r: 0.985, r2: 0.97 }, solo = !!def.solo, len = def.len, goal = len - 60, big = !solo && !def.soft, H = def.H * (big ? 4.8 : 1), gap = 5.2 * H + 14, N = Math.ceil((len + 1500) / AS), X0 = -500, rr = rnd() * 6.28, waves = [], marks = [];
-  // три этажа: высокая гряда сзади, средняя, низкая спереди
-  for (const k of solo ? ['m'] : (big ? ['l', 'm', 'r'] : LANES).filter((q) => def.lanes[q])) {
+  const big0 = !def.solo && !def.soft, HK = !big0 ? { l2: 1.24, l: 1.36, m: 1, r: 0.7, r2: 0.86 } : def.top === 'm' ? { l: 0.62, m: 1.3, r: 0.5, r2: 0.34 } : { l: 1.36, m: 0.68, r: 0.46, r2: 0.32 } /* один гигант, остальные заметно меньше */, SK = { l2: 1.05, l: 1.03, m: 1, r: 0.985, r2: 0.97 }, solo = !!def.solo, len = def.len, goal = len - 60, big = !solo && !def.soft, H = def.H * (big ? 4.8 : 1), gap = 5.2 * H + 14, N = Math.ceil((len + 1500) / AS), X0 = -500, rr = rnd() * 6.28, waves = [], marks = [];
+  // ширина полосы по росту вала: гигант широкий, малые узкие и стоят плотнее. Соседи делят ложбину ровно по краю
+  const keys = (solo ? ['m'] : (big ? ['l', 'm', 'r', 'r2'] : LANES)).filter((q) => def.lanes[q]), HW = (k) => (big ? 2.6 * H * HK[k] + 7 : gap / 2), off9 = {}; { const m = keys.indexOf('m'); off9.m = 0; for (let i = m - 1; i >= 0; i--) off9[keys[i]] = off9[keys[i + 1]] - HW(keys[i + 1]) - HW(keys[i]); for (let i = m + 1; i < keys.length; i++) off9[keys[i]] = off9[keys[i - 1]] + HW(keys[i - 1]) + HW(keys[i]); }
+  for (const k of keys) {
     const list = def.lanes[k], n = list.length, h0 = H * HK[k], w = makeWave({ H: h0, speed: def.v * SK[k], hol: 0.96, tl: h0 * 2.3, T: 0, xp: -260, rnd: () => 0.4 }), lane = LN[k], fl = def.floor ?? 0.2, sad = def.sad ?? 92;
-    Object.assign(w, { c: CZ, T: -40 + lane * gap / CZ, Zend: 1e9, L: 1e6, brk: 1, grow: 1, go: true, trial: true, race: true, arena: true, lane, k, seg: [-900, len + 900], flo: 0.84, A1: big ? 26 : 13, p1: rr, A2: big ? 7 : 3, p2: 1.4, owner: 'me', curl: -60, shf: (def.turns || []).slice(0, 3), Ef: gap / 2, Eb: gap / 2, ws: 1.9, tr: 30, pat: [], TT: [], RR: [], obs: [], its: [], H1: h0, list: [] });
+    Object.assign(w, { c: CZ, T: -40 - off9[k] / CZ, off: off9[k], Zend: 1e9, L: 1e6, brk: 1, grow: 1, go: true, trial: true, race: true, arena: true, lane, k, seg: [-900, len + 900], flo: 0.84, A1: big ? 26 : 13, p1: rr, A2: big ? 7 : 3, p2: 1.4, owner: 'me', curl: -60, shf: (def.turns || []).slice(0, 3), Ef: HW(k), Eb: HW(k), ws: 1.9, tr: 30, pat: [], TT: [], RR: [], obs: [], its: [], H1: h0, list: [] });
     if (solo) { w.Ef = 3 * H + 20; w.Eb = 4 * H; w.ws = 1.5; }
     // границы волн: первая длиннее, у боковых направлений сдвиг, чтобы седловины не совпали
     const off = solo ? 0 : { l2: 0.2, l: -0.34, m: 0, r: 0.34, r2: -0.2 }[k], step = len / n; let a = -500;
     for (let i = 0; i < n; i++) { const b = i === n - 1 ? len + 900 : clamp((i + 1 + off) * step + (rnd() - 0.5) * 50, a + 170, len + 900), kd = KIND[list[i]]; w.list.push({ i, kind: list[i], K: kd, a, b, h: solo ? Math.min(kd.h, 1.24) : (big ? Math.min(1.5, Math.max(0.86, 1 + (kd.h - 1) * 0.8)) : kd.h) * (1 + 0.12 * (rnd() - 0.5)), am: solo ? 0 : kd.am ?? 0.07, per: kd.per ?? 120, st: kd.st, dz: solo ? 0 : (rnd() - 0.5) * 2 }); a = b; }
-    const pr = (w.pr = { x0: X0, n: N, h: new Float32Array(N), h1: new Float32Array(N), st: new Float32Array(N), dz: new Float32Array(N) }), slack = 0.38 * H + 1;
+    const pr = (w.pr = { x0: X0, n: N, h: new Float32Array(N), h1: new Float32Array(N), st: new Float32Array(N), dz: new Float32Array(N) }), slack = big ? 0.38 * Math.min(h0, H * 0.5) + 1 : 0.38 * H + 1;
     for (let j = 0; j < N; j++) {
       const x = X0 + j * AS; let h = fl, st = 0, dz = 0, W = 0; for (const q of w.list) { const e = ss(q.a - 4, q.a + sad * 0.72, x) * (1 - ss(q.b - sad * 0.72, q.b + 4, x)); h = Math.max(h, fl + (q.h * (1 + q.am * Math.sin((x - q.a) / q.per * 6.283)) - fl) * e); const g = 1e-4 + ss(q.a - 60, q.a + 60, x) * (1 - ss(q.b - 60, q.b + 60, x)); st += q.st * g; dz += q.dz * g; W += g; }
       if (x < 20) h = Math.max(h, w.list[0].h);
@@ -63,7 +64,8 @@ export function buildArena(def, rnd = Math.random) {
     if (big) for (let x = 250 + rnd() * 80; x < goal - 90; x += 60 + rnd() * 80) w.obs.push({ x, f: 0.12 + rnd() * 0.74, r: rnd() < 0.25 ? 1.5 + rnd() * 0.6 : 0.55 + rnd() * 0.6, home: true, big: true });
     w.its.sort((p, q) => p.x - q.x); w.fld.sort((p, q) => p.x - q.x); waves.push(w);
   }
-  return { waves, goal, len, marks, gap, def, arena: true };
+  const front = Math.max(...waves.map((w) => w.off + w.Ef)), back = Math.min(...waves.map((w) => w.off - w.Eb));
+  return { waves, goal, len, marks, gap: big ? (front - back) / waves.length : gap, front, back, def, arena: true };
 }
 
 // ---------- чтение профиля ----------

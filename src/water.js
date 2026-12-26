@@ -74,6 +74,7 @@ void main(){
   // пена открытой воды: барашки в шторм и кружево у берега
   { float w1=texture2D(uN,q*.11+nn*.03).g,w2=texture2D(uN,q2*.043-uT*.003).g,cap=ss(1.02-uStorm*.30,1.22-uStorm*.26,w1*.6+w2*.6+(a.r-.5)*.8+min(vP.y-.4,1.6)*.16*uStorm)*.8; float rn=.5+.5*sin(dep*3.4+uT*.85+a.r*11.),lace=ss(.62,.92,w1*.62+texture2D(uN,q*.45+nn*.05).g*.42+rn*.22),sh=1.-ss(.25,2.6,dep); foam=max(foam,(1.-up)*max(cap*(1.-ss(.0,.22,up))*step(.01,uStorm+max(uChop-1.1,0.)),sh*lace*.85+(1.-ss(.02,.20,dep+(w1-.5)*.12))*.8)); }
   float mt=ss(.15,.95,a.r*.5+b.r*.45+c.r*.35-.12); vec3 fc=uFoam*mix(.84+.16*df,.55+.8*b.r,uBio)*mix(1.,.45,uNight*(1.-uBio)),mound=uFoam*mix(mix(.60,1.04,mt)*(.86+.16*df),mt*mt*1.1,uBio)*mix(1.,.45,uNight*(1.-uBio));
+  { vec3 lt=min(colr*1.22+uFoam*.10,vec3(1.35)); fc=max(fc,lt); mound=max(mound,lt*(.92+.14*mt)); } // пена всегда светлее воды под ней: ночью на светящемся вале она была тёмными кляксами
   colr=mix(colr,fc,clamp(foam,0.,1.)*.9); colr=mix(colr,mound,clamp(vK,0.,1.));
   float rd=length(vP-uRider); colr+=uBio*uFoam*exp(-rd*.45)*(.25+.8*web2);
   if(uPl>.01){ // планктон: вспыхивает там, где воду тронули

@@ -3,7 +3,6 @@
 import { MEETS } from './reactions.js';
 import { AB } from './abilities.js';
 import { hAt } from './arena.js';
-import { CLIPS } from './voicelist.js';
 // метка записи: та же, что в tools/voice.py
 export const clip = (s) => { let x = 2166136261; for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619) >>> 0; return x.toString(16).padStart(8, '0'); };
 const T = 'tsypa', K = 'kolibri', R0 = Math.random, big = (s) => (s || '').toUpperCase();
@@ -97,7 +96,7 @@ export class Broadcast {
   }
   // вариант, который давно не звучал
   choose(k) { // пока голос включён, берём записанные реплики: они звучат живо
-    const A = SAY[k].map((s, i) => [k + i, s]), R9 = A.filter(([, s]) => s.every(([, t]) => CLIPS.has(clip(t)))), all = this.g.audio.voice === 'speech' && R9.length ? R9 : A, L = all.filter(([id]) => !this.used.includes(id)), P = L.length ? L : all, q = P[R0() * P.length | 0]; this.used.push(q[0]); if (this.used.length > 26) this.used.shift(); return q[1]; }
+    const A = SAY[k].map((s, i) => [k + i, s]), all = A, L = all.filter(([id]) => !this.used.includes(id)), P = L.length ? L : all, q = P[R0() * P.length | 0]; this.used.push(q[0]); if (this.used.length > 26) this.used.shift(); return q[1]; }
   line(d) { const [who, raw] = d.lines[d.i], text = raw.replace(/\{([^}]+)\}/g, (_, k) => (k === 'я' ? this.nm() : d.v[k] ?? '')), T9 = Math.max(1.5, 0.75 + text.length * 0.052); d.end = this.t + T9; d.t0 = this.t; this.ui({ who, text }); this.stat.said++; this.stat.by[who] = (this.stat.by[who] || 0) + 1; (this.log ||= []).push(`${NAME[who]}: ${text}`); if (this.log.length > 60) this.log.shift(); const len = this.g.audio.speak(who, text, d.p >= 4 ? 1.15 : 1); if (this.g.crew) this.g.crew.say(who, Math.max(T9 * 0.8, len || 0)); }
   step(dt) {
     const g = this.g, R = this.race, r = g.r, me = R.me; this.t += dt; if (this.first && this.t > 0.7) { this.first = false; this.want('begin'); } if (R.go && !R.over && R.kind !== 'lesson') this.watch(dt);

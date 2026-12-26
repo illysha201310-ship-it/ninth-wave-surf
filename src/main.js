@@ -30,7 +30,7 @@ try { const old = JSON.parse(localStorage.getItem('devyaty-val-1') || '{}'); if 
 if (!save.v4) Object.assign(save, { v4: true, spot: 'world', rider: 'lio' }); // первая встреча с открытым миром
 save.world = { step: 0, gift: {}, rings: 0, race: 0, seen: [], ...save.world };
 save.career = loadCareer(save.career);
-save.opt = { cast: 2, voice: 'speech', films: true, calm: false, amb: 1, fx: 1, talk: 0.9, ...save.opt }; if (!save.opt.v9) { save.opt.v9 = 1; save.opt.voice = 'speech'; save.opt.cast = 2; }
+save.opt = { cast: 1, voice: 'chirp', films: true, calm: false, amb: 1, fx: 1, talk: 0.9, ...save.opt }; if (!save.opt.v9) { save.opt.v9 = 1; save.opt.cast = 1; } if (!save.opt.v10) { save.opt.v10 = 1; save.opt.cast = Math.min(save.opt.cast, 1); } if (save.opt.voice === 'speech') save.opt.voice = 'chirp'; // синтезированный голос убран 26.12
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* нет доступа */ } };
 
 // ---------- прокачка ----------
@@ -240,7 +240,7 @@ addEventListener('pointermove', (e) => { if (screen !== 'menu') return; game.bea
 cv.addEventListener('click', (e) => { const id = nearBoard(e); if (id) { pick(id); openPanel(id === 'own' ? 'forge' : 'board'); } else if (panel && screen === 'menu' && !document.body.classList.contains('ob')) openPanel(null); });
 
 // ---------- настройки эфира и звука: лежат в паузе ----------
-const OPT = [['cast', 'Комментаторы', [[2, 'болтают'], [1, 'только важное'], [0, 'молчат']]], ['voice', 'Голоса', [['chirp', 'птичьи'], ['speech', 'речь браузера'], ['mute', 'без звука']]], ['films', 'Старт и финиш глазами оператора', [[true, 'да'], [false, 'нет']]], ['calm', 'Вспышки и тряска', [[false, 'обычные'], [true, 'слабее']]]], VOL = [['amb', 'Океан и ветер', 'amb'], ['fx', 'Удары и силы', 'fx'], ['talk', 'Комментаторы, громкость', 'voice']];
+const OPT = [['cast', 'Комментаторы', [[2, 'болтают'], [1, 'только важное'], [0, 'молчат']]], ['voice', 'Голоса', [['chirp', 'птичьи'], ['mute', 'без звука']]], ['films', 'Старт и финиш глазами оператора', [[true, 'да'], [false, 'нет']]], ['calm', 'Вспышки и тряска', [[false, 'обычные'], [true, 'слабее']]]], VOL = [['amb', 'Океан и ветер', 'amb'], ['fx', 'Удары и силы', 'fx'], ['talk', 'Комментаторы, громкость', 'voice']];
 function applyOpt() { const o = save.opt; game.race.cast.set = o.cast; game.crew.want = true; game.films = o.films; game.calm = o.calm; audio.voice = o.voice; for (const [k, , b] of VOL) audio.level(b, o[k]); if (!o.cast) game.race.cast.ui(null); }
 function drawOpt() { const B = $('#opts'); B.innerHTML = ''; for (const [k, n, L] of OPT) { const i = Math.max(0, L.findIndex((q) => q[0] === save.opt[k])), b = el('button'); b.append(el('span', '', n), el('b', '', L[i][1])); b.onclick = () => { save.opt[k] = L[(i + 1) % L.length][0]; store(); applyOpt(); drawOpt(); }; B.append(b); } for (const [k, n] of VOL) { const l = el('label'), r = el('input'); r.type = 'range'; r.min = 0; r.max = 1.5; r.step = 0.05; r.value = save.opt[k]; r.oninput = () => { save.opt[k] = +r.value; applyOpt(); }; r.onchange = store; l.append(el('span', '', n), r); B.append(l); } }
 applyOpt(); drawOpt();
@@ -280,7 +280,7 @@ function hud(dt) {
 }
 // первый показ модели дорогой: видеокарта дособирает шейдер и грузит сетку. Показываем всё гоночное один раз под затемнением
 function firstDraw() {
-  game.beatRing(); const R = game.race, L = [...R.el.parts(), ...(R.stones.all ? R.stones.all() : []), ...game.aim.meshes(), ...R.chg.meshes(), ...R.epic.meshes(), ...R.beast.meshes(), R.gate, game.ringM, ...(R.side ? R.side.all || [] : [])].filter(Boolean), was = [];
+  game.beatRing(); if (game.bend) { game.bend.init(); game.bend.dress('water'); } const R = game.race, L = [...scene.children.filter((o) => o.isMesh && !o.visible), ...R.el.parts(), ...(R.stones.all ? R.stones.all() : []), ...game.aim.meshes(), ...R.chg.meshes(), ...R.epic.meshes(), ...R.beast.meshes(), R.gate, R.riv.G, game.ringM, ...(R.side ? R.side.all || [] : [])].filter(Boolean), was = [];
   for (const o of L) o.traverse((m) => { was.push([m, m.visible, m.frustumCulled]); m.visible = true; m.frustumCulled = false; }); draw(); for (const [m, v, c] of was) { m.visible = v; m.frustumCulled = c; }
   const lod = []; scene.traverse((o) => { if (o.userData.lod && o.children[0]) lod.push(o); }); const seen = new Set(); for (const o of lod) { const q = o.userData.lod[0], m = o.children[0]; if (seen.has(q)) continue; seen.add(q); const w = [m.geometry, o.visible, m.frustumCulled]; m.geometry = q; o.visible = true; m.frustumCulled = false; draw(); m.geometry = w[0]; o.visible = w[1]; m.frustumCulled = w[2]; }
   draw();

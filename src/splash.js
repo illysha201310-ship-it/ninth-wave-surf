@@ -6,7 +6,7 @@ const TAU = Math.PI * 2, dyn = (a, n) => new THREE.BufferAttribute(a, n).setUsag
 // вода на просвет: в тени цвет моря, на свету белая, с тонкой яркой кромкой там, где плёнка рвётся
 const LIT = /* glsl */`uniform sampler2D uN;uniform vec3 uFoam,uMid,uGlowC,uSunC,uSunD;uniform float uNight,uBio;
   float ss(float a,float b,float x){return clamp((x-a)/(b-a),0.,1.)*clamp((x-a)/(b-a),0.,1.)*(3.-2.*clamp((x-a)/(b-a),0.,1.));}
-  vec3 wet(float l,float thick,vec3 tint){vec3 sh=mix(uMid,uGlowC,.55)*mix(.95,.6,uNight),hi=uFoam*mix(1.,.62,uNight*(1.-uBio));vec3 c=mix(sh,hi,clamp(.52+l*.55+thick*.35,0.,1.));float mx=max(tint.r,max(tint.g,tint.b)),mn=min(tint.r,min(tint.g,tint.b)),sat=clamp((mx-mn)/max(mx,.01)*1.6-.15,0.,1.);vec3 own=tint/max(mx,.01)*(.42+.62*clamp(l+thick*.4,0.,1.))+vec3(.22)*clamp(l-.45,0.,1.);c=mix(c*tint,own,sat*.88);return c+uSunC*.10*l*(1.-uNight*.7);}`;
+  vec3 wet(float l,float thick,vec3 tint){vec3 sh=mix(uMid,uGlowC,.55)*mix(.95,1.05,uNight),hi=uFoam*mix(1.,.92,uNight*(1.-uBio));vec3 c=mix(sh,hi,clamp(.52+l*.55+thick*.35,0.,1.));float mx=max(tint.r,max(tint.g,tint.b)),mn=min(tint.r,min(tint.g,tint.b)),sat=clamp((mx-mn)/max(mx,.01)*1.6-.15,0.,1.);vec3 own=tint/max(mx,.01)*(.42+.62*clamp(l+thick*.4,0.,1.))+vec3(.22)*clamp(l-.45,0.,1.);c=mix(c*tint,own,sat*.88);return c+uSunC*.10*l*(1.-uNight*.7);}`;
 
 // вода между камерой и серфером редеет: героя видно всегда
 const SEE_V = 'uniform vec3 uRider;varying vec4 vS;varying vec4 vR;void see(){vec4 c=projectionMatrix*viewMatrix*vec4(uRider+vec3(0.,.75,0.),1.);vR=vec4(c.xy/c.w,c.w,projectionMatrix[1][1]);vS=vec4(gl_Position.xyw,projectionMatrix[1][1]/projectionMatrix[0][0]);}';

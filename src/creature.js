@@ -66,7 +66,7 @@ class Whale {
   lift(x, y, z) { if (this.st !== 'back' || this.blow > 0 || this.blow < -2.4) return 0; const P = this.nose(t1), d = Math.hypot(x - P.x, z - P.z); return d < 7 && y > P.y - 2 && y < P.y + 18 ? 20 * (1 - d / 7) : 0; }
 }
 
-export const KINDS = { whale: Whale }, HOME = { lagoon: ['whale'], reef: ['whale'], cliffs: ['whale'], neon: ['whale'], ninth: [] };
+export const KINDS = { whale: Whale }, HOME = {} /* кит убран по просьбе владельца 26.12: к гонке по гигантским валам он не подходит. Вернуть: reef: ['whale'] */;
 export class Creatures {
   constructor(race) { this.race = race; this.g = race.g; this.L = []; race.bus.on('*', (e) => { for (const c of this.L) c.hear(e); }); }
   begin(id) { this.free(); for (const k of (HOME[id] || [])) { const c = new KINDS[k](this); this.L.push(c); c.load().catch(() => {}); } }

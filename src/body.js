@@ -53,6 +53,7 @@ export class Body {
       // лёд: опора уходит, задняя нога скользит, руки ищут равновесие
       this.sl = damp(this.sl, clamp(S.slip || 0, 0, 1), 5, dt); if (this.sl > 0.01) { const q = this.sl; A.fB.z += (0.10 + 0.10 * Math.sin(t * 4.3)) * q; A.fF.z -= 0.05 * Math.sin(t * 4.3 + 0.6) * q; A.pel.y -= 0.07 * q; A.pel.z -= 0.05 * Math.sin(t * 4.3) * q; this.wm = Math.max(this.wm, 0.45 * q); }
       this.heel[0] = damp(this.heel[0], 0.25 * Math.max(0, -E) * ss(0.4, 1, Math.abs(E)), 9, dt); this.heel[1] = damp(this.heel[1], clamp(0.55 * Math.max(0, low - 0.15) + 0.5 * Math.max(0, E) * ss(0.4, 1, Math.abs(E)), 0, 0.8), 9, dt); o.heel = this.heel;
+      { const D = this.dv = damp(this.dv || 0, S.dv || 0, 7, dt); if (D > 0.02 && free) { mix.push(['tuck', 0.8 * D]); A.ch.x += 0.12 * D; A.ch.y -= 0.10 * D; A.pel.y -= 0.09 * D; A.hF.x -= 0.34 * D; A.hB.x -= 0.26 * D; A.hF.y -= 0.12 * D + N(t, 11, 17, 23) * 0.03 * D; A.hB.y += 0.10 * D + N(t, 12, 19, 27) * 0.04 * D; } } // нырок: грудь вперёд, руки назад, как у лыжника
       nod = (S.tube ? 0.16 : 0) + st * 0.12 - fast * 0.05; if (look === null) look = (pose === 'ride' ? 0.86 : 0.95) - st * 0.16;
     } else if (air) {
       this.tw = damp(this.tw, 0, 6, dt); if (S.glide) { pose = 'glide'; const st = clamp(S.steer || 0, -1, 1); A.hF.y += N(t, 5, 8, 13) * 0.05 + st * 0.12; A.hB.y += N(t, 4.4, 9, 12) * 0.05 + st * 0.12; A.ch.z -= st * 0.12; A.pel.z -= st * 0.05; look = 1; nod = -0.12; }
