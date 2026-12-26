@@ -459,7 +459,16 @@ export class Game {
     TMP2.copy(UP).lerp(N, upK); TMP2.y = Math.max(TMP2.y, 0.3); TMP2.normalize(); this.camUp.lerp(TMP2, 1 - Math.exp(-4 * dt)).normalize(); cam.up.copy(this.camUp); const ah = this.ride ? 2.2 : 0.6; cam.lookAt(T.x - dirx * ah, T.y - diry * ah + (this.ride ? 0.35 : 0.25), T.z - dirz * ah); if (this.fp) fov = Math.max(fov, 74) + 6; this.setFov(damp(this.fov, fov, 3, dt)); if (this.fp || this.fpK) this.first(dt, yaw, pit); if (this.open) this.talkCam(dt); this.film(dt);
   }
   // кадр оператора: старт и финиш гонки. Управление в это время не нужно
-  film(dt) { const C = this.crew, R = this.race, cam = this.cam, on = C.on && this.films !== false && R.on && R.kind !== 'lesson' && ((!R.go && R.cnt > 1.7 && C.near !== undefined && C.t > 0.25) || (R.over && R.endT > 0.55)); if (on !== this.filmOn) { this.filmOn = on; this.ui.film && this.ui.film(on); if (on && this.fpN && this.rig.eyesOn) this.rig.eyesOn(false); if (!on && this.fpN && this.rig.eyesOn) this.rig.eyesOn(true); } if (C.G) C.G.visible = C.on && !on; if (!on) return; this.setFov(C.view(cam)); }
+  film(dt) { const C = this.crew, R = this.race, cam = this.cam, on = C.on && this.films !== false && R.on && R.kind !== 'lesson' && ((!R.go && R.cnt > 1.7 && C.near !== undefined && C.t > 0.25) || (R.over && R.endT > 0.55)); // прямой эфир: в большой момент (долгий полёт, попадание) и раз в 22 секунды на пару секунд смотрим камерой Пеликана
+    const air = C.on && this.films !== false && R.on && R.go && !R.over && R.kind !== 'lesson' && !(this.bend && this.bend.on) && !this.fp;
+    this.liveT = (this.liveT ?? 8) - dt; this.live9 = Math.max(0, (this.live9 || 0) - dt); this.liveCd = Math.max(0, (this.liveCd || 0) - dt);
+    const hits = (this.bend && this.bend.stat.hit) || 0, jump = this.r.state === 'air' && this.r.air && this.r.air.t > 0.9;
+    if (air && !this.live9 && !this.liveCd && (jump || hits > (this.hits9 || 0) || this.liveT <= 0)) { this.live9 = 2.6; this.liveCd = 9; this.liveT = 22; C.shot = ['wide', 'front', 'side', 'low'][Math.random() * 4 | 0]; C.sT = 3; }
+    this.hits9 = hits; const live = air && this.live9 > 0;
+    if (!this.airTag) { const d = (this.airTag = document.createElement('div')); d.textContent = '● ПРЯМОЙ ЭФИР · камера Пеликана'; d.style.cssText = 'position:fixed;left:50%;top:64px;transform:translateX(-50%);padding:6px 14px;border-radius:20px;background:rgba(190,30,40,.85);color:#fff;font:700 12px system-ui;letter-spacing:.06em;pointer-events:none;z-index:6;display:none'; document.body.appendChild(d); }
+    this.airTag.style.display = live ? '' : 'none'; if (C.G) C.G.visible = C.on && !on && !live;
+    if (live) { this.setFov(C.view(cam)); return; }
+    if (on !== this.filmOn) { this.filmOn = on; this.ui.film && this.ui.film(on); if (on && this.fpN && this.rig.eyesOn) this.rig.eyesOn(false); if (!on && this.fpN && this.rig.eyesOn) this.rig.eyesOn(true); } if (!on) return; if (C.G) C.G.visible = false; this.setFov(C.view(cam)); }
   // разговор: камера уходит за плечо героя, лицо собеседника выше панели
   talkCam(dt) {
     const W = this.world, p = W.dlg && Object.values(W.npc).find((q) => q.d.name === W.dlg.who), r = this.r, cam = this.cam; this.tk = damp(this.tk || 0, p ? 1 : 0, p ? 5 : 7, dt); if (this.tk < 0.004) { this.tks = 0; return; }

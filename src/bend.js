@@ -206,7 +206,11 @@ export class Bend {
   balance(dt) {
     const g = this.g, R = g.race, r = g.r;
     if (!this.bar) { this.bar = document.createElement('div'); this.bar.style.cssText = 'position:fixed;left:50%;bottom:14px;transform:translateX(-50%);width:220px;height:8px;border-radius:6px;background:rgba(6,30,45,.55);overflow:hidden;pointer-events:none;z-index:5;display:none'; this.fill = this.bar.appendChild(document.createElement('div')); this.fill.style.cssText = 'height:100%;width:100%'; const t = this.bar.appendChild(document.createElement('div')); t.textContent = 'РАВНОВЕСИЕ'; document.body.appendChild(this.bar); this.cap = document.createElement('div'); this.cap.textContent = 'равновесие'; this.cap.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);color:#cdeefa;font:600 11px system-ui;letter-spacing:.08em;text-transform:uppercase;text-shadow:0 1px 3px #000;pointer-events:none;z-index:5;display:none'; document.body.appendChild(this.cap); }
-    const show = !!(R.on && R.go && !R.over && !R.les); this.bar.style.display = this.cap.style.display = show ? '' : 'none'; if (!show) { this.bal = 1; return; }
+    const show = !!(R.on && R.go && !R.over && !R.les);
+    if (!this.panel) { const d = (this.panel = document.createElement('div')); d.style.cssText = 'position:fixed;right:14px;top:50%;transform:translateY(-50%);width:210px;padding:10px 12px;border-radius:14px;background:rgba(4,20,36,.62);border:1px solid rgba(120,220,255,.35);color:#e6f8ff;font:600 13px system-ui;pointer-events:none;z-index:5;display:none'; d.innerHTML = '<div style="color:#7ff0ff;letter-spacing:.08em;font-size:11px;margin-bottom:6px">СПОСОБНОСТИ · держи ПКМ и рисуй</div>' + [['side', '← →', 'удар вбок'], ['lift', '↑', 'по центру: волна поднимает'], ['guard', '↕', 'сбоку: стенка'], ['shield', '◯', 'вокруг себя: щит'], ['wall', '⩘', 'зигзаг: гора'], ['mass', '●', 'держать: провал'], ['jet', '↝', 'любой путь: поток']].map(([k, ic, t]) => `<div data-k="${k}" style="display:flex;gap:8px;padding:3px 6px;border-radius:8px"><b style="width:30px;color:#7ff0ff">${ic}</b><span>${t}</span></div>`).join(''); document.body.appendChild(d); }
+    this.panel.style.display = show && innerWidth > 800 ? '' : 'none';
+    if (show) { const now = this.on ? this.list() : []; for (const q of this.panel.querySelectorAll('[data-k]')) q.style.background = now.includes(q.dataset.k) ? 'rgba(127,240,255,.28)' : ''; const P = R.me.pow; if (P) P.e = Math.min(1, P.e + 0.06 * dt); }
+    this.bar.style.display = this.cap.style.display = show ? '' : 'none'; if (!show) { this.bal = 1; return; }
     const hard = Math.min(1, Math.abs(r.thv || 0) / 2.8), aim = clamp(1 - hard * 0.45 - (r.wob || 0) * 0.7 - (r.state === 'air' ? 0.25 : 0), 0, 1);
     this.bal += (aim - this.bal) * Math.min(1, dt * (aim < this.bal ? 2.6 : 0.9));
     this.fill.style.width = (this.bal * 100).toFixed(0) + '%'; this.fill.style.background = this.bal > 0.6 ? '#5ee0c0' : this.bal > 0.35 ? '#ffd166' : '#ff6b5a';
@@ -272,10 +276,10 @@ export class Bend {
   }
   // соперники бьют водой сбоку: есть время поставить стенку с той стороны или щит
   duel(dt) {
-    const g = this.g, R = g.race, me = R.me; if (!R.on || !R.go || R.over || R.les) { this.th = null; this.thWait = 8; return; }
+    const g = this.g, R = g.race, me = R.me; if (!R.on || !R.go || R.over || R.les) { this.th = null; this.thWait = 5; return; }
     const t = this.th;
     if (!t) {
-      if ((this.thWait = (this.thWait ?? 8) - dt) > 0 || g.r.state !== 'water') return;
+      if ((this.thWait = (this.thWait ?? 5) - dt) > 0 || g.r.state !== 'water') return;
       const L = R.foes.filter((f) => !f.out && !f.done && f.pos.distanceTo(me.pos) < 70); if (!L.length) return;
       this.init(); this.dress('water'); const f = L[R0() * L.length | 0], q = this.take(); if (!q) return; q.busy = true; q.reset(V3()); const dir = this.sideOf(f.pos) || (R0() < 0.5 ? -1 : 1);
       this.th = { f, q, dir, t: 0, from: f.pos.clone().sub(me.pos) }; g.ui.toast(`${f.d.name} бьёт ${dir < 0 ? 'слева' : 'справа'}: ставь стенку!`); g.audio.noise(500, 2400, 1.5, 0.3, 'bandpass'); return;
@@ -283,9 +287,9 @@ export class Bend {
     t.t += dt; const k = Math.min(1, t.t / 1.8), head = V3().copy(t.from).multiplyScalar(1 - k * k); head.y += 1.2 + Math.sin(Math.PI * k) * 5;
     t.q.follow(head, dt); t.q.u.uA.value = 1; this.show(t.q, me.pos, 0.55, g.t); this.th.head = head;
     if (k < 1) return;
-    const G = this.guard, blocked = (G && G.till > g.t && G.dir === t.dir) || g.r.inv > 0 || me.fx.inv > 0; t.q.busy = false; t.q.m.visible = false; this.th = null; this.thWait = 9 + R0() * 6; this.burst(me.pos.clone(), 50, 6);
-    if (blocked) { this.stat.block = (this.stat.block || 0) + 1; g.score += 250 * g.mult; g.ui.toast('Отбил!'); g.audio.ring(); }
-    else { this.stat.took = (this.stat.took || 0) + 1; g.r.inv = 1.2; me.fx.inv = 1.2; g.r.V *= 0.68; g.r.wob = 1; g.mult = Math.max(1, g.mult - 1); g.shake = 0.8; this.bal = Math.min(this.bal, 0.3); g.ui.toast('Пропустил удар'); g.audio.thud(); }
+    const G = this.guard, blocked = (G && G.till > g.t && G.dir === t.dir) || g.r.inv > 0 || me.fx.inv > 0; t.q.busy = false; t.q.m.visible = false; this.th = null; this.thWait = 4 + R0() * 3; this.burst(me.pos.clone(), 50, 6);
+    if (blocked) { this.stat.block = (this.stat.block || 0) + 1; g.score += 250 * g.mult; g.ui.toast('Отбил!'); g.audio.ring(); R.cast.want('guard'); }
+    else { this.stat.took = (this.stat.took || 0) + 1; g.r.inv = 1.2; me.fx.inv = 1.2; g.r.V *= 0.68; g.r.wob = 1; g.mult = Math.max(1, g.mult - 1); g.shake = 0.8; this.bal = Math.min(this.bal, 0.3); g.ui.toast('Пропустил удар'); g.audio.thud(); R.cast.want('hurt', { он: t.f.d.name }); }
   }
   chain(from, n, got, k) { const R = this.g.race; let a = from; for (let i = 0; i < n; i++) { let b = null, d = 34; for (const f of R.foes) if (!got.has(f) && !f.out && !f.done) { const l = f.pos.distanceTo(a.pos); if (l < d) { d = l; b = f; } } if (!b) break; got.add(b); const P = a.pos.clone(), Q = b.pos; R.el.bolt(() => P, () => Q, 0.45, 1.2); this.strike(b, k, 0.8, { sky: true }); a = b; } }
 
@@ -300,7 +304,7 @@ export class Bend {
     if (this.el === 'bolt') { const P0 = R.me.pos.clone(); P0.y += 1.4; R.el.bolt(() => P0, () => q.pos, 0.28, 1.3); } return true; }
   // след стихии на воде: огонь греет, молния заряжает, земля оставляет камень
   mark(w, x, v, r, lv, stone) { const R = this.g.race; if (this.S.paint) R.field.paint(w, x, v, r + 2, 0.16, this.S.paint, 0.9, R.me.ix); if (stone && this.S.rock) R.stones.raise(w, x, v, 0.45 + 0.15 * lv, { T: 4 + lv, own: R.me }); }
-  burst(P, n, up) { const g = this.g; for (let i = 0; i < n; i++) { const a = R0() * 6.28, k = R0() * up; g.scn.spray(P.x + Math.cos(a), P.y + 0.5, P.z + Math.sin(a), Math.cos(a) * k + 9, 3 + R0() * up * 1.4, CZ + Math.sin(a) * k, 0.15 + R0() * 0.55, 1.2, i % 3 ? this.S.spray : null, 0.85, 11, 0.4); } g.audio.at(P, () => g.audio.splash(1)); g.shake = Math.max(g.shake, 0.7 * clamp(1 - P.distanceTo(g.r.pos) / 70, 0, 1)); }
+  burst(P, n, up) { const g = this.g; n = Math.round(n * 1.6); up *= 1.2; for (let i = 0; i < n; i++) { const a = R0() * 6.28, k = R0() * up; g.scn.spray(P.x + Math.cos(a), P.y + 0.5, P.z + Math.sin(a), Math.cos(a) * k + 9, 3 + R0() * up * 1.4, CZ + Math.sin(a) * k, 0.15 + R0() * 0.55, 1.2, i % 3 ? this.S.spray : null, 0.85, 11, 0.4); } g.audio.at(P, () => g.audio.splash(1)); g.shake = Math.max(g.shake, 0.7 * clamp(1 - P.distanceTo(g.r.pos) / 70, 0, 1)); }
 
   step(dt) {
     this.balance(dt); this.duel(dt); if (!this.hand) return; const g = this.g, R = g.race; this.rocks.count = 0; this.rocks.visible = false; this.uT.value = g.t; this.jabT -= dt; const a = this.on;
@@ -330,7 +334,7 @@ export class Bend {
     for (const e of this.fx) { e.t += wdt; if (e.t < 0) continue; if (!e.step) e.step = this.start(e); if (e.step(wdt)) e.dead = true; }
     if (this.fx.some((e) => e.dead)) this.fx = this.fx.filter((e) => !e.dead);
   }
-  reset() { this.th = null; this.guard = null; this.thWait = 8; if (!this.hand) return; this.cancel(); this.fx = []; for (const s of this.pool) { s.busy = false; s.m.visible = false; } for (const w of this.walls) { w.busy = false; w.m.visible = false; } this.rocks.visible = false; }
+  reset() { this.th = null; this.guard = null; this.thWait = 5; if (!this.hand) return; this.cancel(); this.fx = []; for (const s of this.pool) { s.busy = false; s.m.visible = false; } for (const w of this.walls) { w.busy = false; w.m.visible = false; } this.rocks.visible = false; }
 
   // каждая форма возвращает функцию шага; true = закончилась
   start(e) {

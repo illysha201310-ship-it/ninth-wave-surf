@@ -1,9 +1,9 @@
 // Музыка: записываем 20 секунд в офлайн-контекст тем же проигрывателем, что и в игре, и сохраняем в файл для прослушивания.
 { const A = G9.audio.constructor, L = [], SR = 22050;
-  for (const mood of ['sea', 'final']) {
+  for (const mood of ['race']) {
     const off = new OfflineAudioContext(1, SR * 20, SR), a = new A(); let now = 0;
     Object.defineProperty(off, 'state', { get: () => 'running' }); Object.defineProperty(off, 'currentTime', { get: () => now });
-    a.ctx = off; a.mus = off.createGain(); a.mus.gain.value = 0.8; a.mus.connect(off.destination); a.send = off.createGain(); a.nb = off.createBuffer(1, SR, SR); { const d = a.nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } a.step = 0; a.next = 0.05; a.mood = mood;
+    a.ctx = off; a.mus = off.createGain(); a.mus.gain.value = 0.8; a.mus.connect(off.destination); a.send = off.createGain(); a.nb = off.createBuffer(1, SR, SR); { const d = a.nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } a.step = 0; a.next = 0.05; a.mood = mood; a.hz = 1;
     for (now = 0; now < 19.5; now += 0.06) a.seq();
     const d = (await off.startRendering()).getChannelData(0); let peak = 0, sum = 0; for (const v of d) { peak = Math.max(peak, Math.abs(v)); sum += v * v; }
     L.push(mood + ' пик ' + peak.toFixed(2) + ' средний ' + Math.sqrt(sum / d.length).toFixed(3));

@@ -29,7 +29,7 @@ try { const old = JSON.parse(localStorage.getItem('devyaty-val-1') || '{}'); if 
 if (!save.v4) Object.assign(save, { v4: true, spot: 'world', rider: 'lio' }); // первая встреча с открытым миром
 save.world = { step: 0, gift: {}, rings: 0, race: 0, seen: [], ...save.world };
 save.career = loadCareer(save.career);
-save.opt = { cast: 2, voice: 'chirp', films: true, calm: false, amb: 1, fx: 1, talk: 0.9, ...save.opt };
+save.opt = { cast: 2, voice: 'speech', films: true, calm: false, amb: 1, fx: 1, talk: 0.9, ...save.opt }; if (!save.opt.v9) { save.opt.v9 = 1; save.opt.voice = 'speech'; save.opt.cast = 2; }
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* нет доступа */ } };
 
 // ---------- прокачка ----------

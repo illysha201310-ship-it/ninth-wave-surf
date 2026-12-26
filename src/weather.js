@@ -15,7 +15,7 @@ export class Weather {
     const e = this.env, s = { h: 10, span: 2, from: 'clear', to: 'clear', ...sky, ...(ev.sky || {}) }; if (ev.kind !== 'lesson' && !ev.sky) { s.from = 'swell'; s.to = rnd() < 0.35 ? 'storm' : 'swell'; } this.plan = s; this.heat = this.swell = this.steam = 0; this.hT = 0; this.back = 0; this.gust = 0; this.gT = 9 + 6 * rnd(); this.zT = 4; this.dir = rnd() < 0.7 ? 1 : -1; this.told = {}; this.big = {};
     if (ev.kind !== 'lesson' && !ev.sky && s.to !== 'storm' && rnd() < 0.4) s.to = NEXT[s.to]; this.at = 0.22 + 0.25 * rnd(); this.turned = s.from === s.to; const S0 = this.g.spot || {}; e.live = null; e.setTime(s.h); e.set(s.from, true); e.frozen = false; e.next = 1e9; e.speed = s.span / 80; e.step(0); e.live = { C: Object.fromEntries(Object.entries(e.C).map(([k, v]) => [k, v.clone()])), light: e.light, amb: e.amb, night: e.night, y: e.sunW.y, fog: e.cur.fog, tod: e.tod, chop: e.cur.chop }; e.fresh(); void S0; this.read(0); this.last = { ...this.k };
     // в обычной гонке погодой правит живое небо; урок и события со своим небом не трогаем
-    this.show = ev.kind !== 'lesson' && !ev.sky; if (this.show) { (this.air ||= new Sky(this.g)).begin(); this.turned = true; }
+    this.show = ev.kind !== 'lesson' && !ev.sky; if (this.show) { (this.air ||= new Sky(this.g)).begin(ev); this.turned = true; }
   }
   end() { this.air?.end(); const e = this.env; if (e.live) { e.live = null; e.speed = 24 / 780; e.next = 140; } }
   // сила стихии сейчас

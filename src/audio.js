@@ -75,7 +75,7 @@ export class Audio {
   pad(t, f, len, g) { const c = this.ctx, F = c.createBiquadFilter(), G = c.createGain(); F.type = 'lowpass'; F.frequency.setValueAtTime(420, t); F.frequency.linearRampToValueAtTime(1100, t + len * 0.5); F.frequency.linearRampToValueAtTime(500, t + len); G.gain.setValueAtTime(0.0001, t); G.gain.linearRampToValueAtTime(g, t + 0.12); G.gain.setValueAtTime(g, t + len * 0.8); G.gain.linearRampToValueAtTime(0.0001, t + len + 0.15); F.connect(G).connect(this.mus); G.connect(this.send); for (const d of [-7, 7]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = d; o.connect(F); o.start(t); o.stop(t + len + 0.2); } }
   // гавайский стиль: укулеле «островным» боем, поющая гавайская гитара, мягкий бас и шейкер. В схватке быстрее и с барабаном
   seq() {
-    const c = this.ctx; if (c.state !== 'running') return; const hot = !!MOOD[this.mood], menu = this.mood === 'menu', S = 60 / (hot ? 122 : 98) / 4; if (this.next < c.currentTime - 0.3) this.next = c.currentTime + 0.05;
+    const c = this.ctx; if (c.state !== 'running') return; if (MOOD[this.mood]) { this.anthem(); return; } const hot = !!MOOD[this.mood], menu = this.mood === 'menu', S = 60 / (hot ? 122 : 98) / 4; if (this.next < c.currentTime - 0.3) this.next = c.currentTime + 0.05;
     const CH = { C: [67, 60, 64, 72], A7: [67, 61, 64, 69], D7: [69, 62, 66, 72], G7: [67, 62, 65, 71], F: [69, 60, 65, 69] }, ROOT = { C: 48, A7: 45, D7: 50, G7: 43, F: 41 }, FORM = ['C', 'C', 'A7', 'A7', 'D7', 'D7', 'G7', 'G7', 'C', 'A7', 'D7', 'G7', 'F', 'F', 'C', 'G7'];
     // мелодия: [доля из 16, нота, длина в долях]; две фразы по четыре такта отвечают друг другу
     const TUNE = [[[0, 76, 6], [6, 79, 2], [8, 81, 8]], [[0, 79, 4], [4, 76, 4], [8, 72, 6]], [[0, 73, 6], [6, 76, 2], [8, 79, 8]], [[0, 81, 4], [4, 79, 4], [8, 76, 8]], [[0, 78, 6], [6, 81, 2], [8, 84, 8]], [[0, 83, 4], [4, 81, 4], [8, 78, 6]], [[0, 77, 4], [4, 79, 4], [8, 83, 4], [12, 81, 4]], [[0, 79, 12]]];
@@ -85,6 +85,21 @@ export class Audio {
       if (i === 0 || i === 8) this.drum(t, hz(ROOT[ch] + (i ? 7 : 0) - 12) * 1.02, hz(ROOT[ch] + (i ? 7 : 0) - 12), 0.42, hot ? 0.5 : 0.34);
       if (i % 2 === 0) this.nz(t, 6200, 0.05, i % 4 ? 0.035 : 0.018, 'highpass'); if (i === 4 || i === 12) this.nz(t, 2400, 0.06, hot ? 0.12 : 0.05, 'bandpass'); if (hot && (i % 4 === 0 || i === 7 || i === 15)) this.drum(t, i % 8 ? 190 : 140, 70, 0.14, 0.4);
       if (!menu || sect) for (const [b, n, l] of TUNE[bar % 8]) if (b === i) this.steel(t, hz(n - (sect && bar > 7 ? 12 : 0)), l * S, hot ? 0.085 : 0.1);
+      this.next += S; this.step++;
+    }
+  }
+  // гонка: сёрф-рок. Бочка на каждую долю, бас восьмыми, гитара тремоло ведёт тему, каждые восемь тактов взлёт
+  anthem() {
+    const c = this.ctx, M = MOOD[this.mood], S = 60 / (this.mood === 'last' ? 140 : 156) / 4; if (this.next < c.currentTime - 0.3) this.next = c.currentTime + 0.05;
+    const ROOT = [40, 40, 36, 36, 43, 43, 38, 38], TRI = [[0, 3, 7], [0, 3, 7], [0, 4, 7], [0, 4, 7], [0, 4, 7], [0, 4, 7], [0, 4, 7], [0, 4, 7]];
+    const TUNE = [[[0, 64, 4], [4, 67, 2], [6, 71, 6], [12, 69, 4]], [[0, 71, 8], [8, 67, 4], [12, 64, 4]], [[0, 72, 4], [4, 76, 6], [10, 74, 2], [12, 72, 4]], [[0, 74, 6], [6, 72, 2], [8, 71, 8]], [[0, 74, 4], [4, 79, 6], [10, 78, 2], [12, 76, 4]], [[0, 74, 8], [8, 71, 8]], [[0, 78, 4], [4, 81, 4], [8, 78, 4], [12, 74, 4]], [[0, 76, 6], [6, 78, 2], [8, 79, 4], [12, 83, 4]]];
+    while (this.next < c.currentTime + 0.16) {
+      const i = this.step % 16, bar = (this.step / 16 | 0) % 8, part = (this.step / 128 | 0) % 2, t = this.next, r = ROOT[bar];
+      if (i % 4 === 0) this.drum(t, 160, 44, 0.16, 0.85); if (i === 4 || i === 12) { this.snare(t, 0.34); this.nz(t, 1100, 0.09, 0.3, 'bandpass'); } this.hat(t, i % 2 ? 0.035 : i % 4 ? 0.1 : 0.06);
+      if (bar === 7 && i > 7) this.drum(t, 220 - i * 6, 80, 0.1, 0.55); if (bar === 0 && i === 0) this.nz(t, 5200, 0.9, 0.16, 'highpass');
+      if (i % 2 === 0) this.pluck(t, hz(r + (i === 14 ? 7 : 0)), 0.17, 0.4, 620, false);
+      if (i === 0 || i === 6 || i === 10) TRI[bar].forEach((k) => this.pluck(t, hz(r + 24 + k), 0.16, 0.085, 2600, false));
+      for (const [b, n, l] of TUNE[bar]) if (i >= b && i < b + l) { const f = hz(n + (part ? 12 : 0)); this.pluck(t, f, 0.11, 0.13, 3400, true); this.pluck(t + S / 2, f, 0.09, 0.09, 3400, true); if (i === b) this.pluck(t, hz(n - 12), l * S, 0.1, 1800, true); }
       this.next += S; this.step++;
     }
   }

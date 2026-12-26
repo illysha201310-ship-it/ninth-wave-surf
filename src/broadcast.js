@@ -99,7 +99,7 @@ export class Broadcast {
     this.tubeT = g.inTube ? this.tubeT + dt : 0; if (this.tubeT > 0.9) { this.tubeT = -99; this.want('tube'); } if (w && r.state === 'water') { const h = hAt(w, r.pos.x) * w.H1; if (h > 13 && hAt(w, r.pos.x) > 1.3) this.want('giant', { n: Math.round(h) }); }
     this.slowT = r.state === 'water' && r.V < g.base * 0.6 && !(r.bk > 0.4) ? this.slowT + dt : 0; if (this.slowT > 3) { this.slowT = 0; this.want('slow'); } this.backT = r.bk > 0.6 ? this.backT + dt : 0; if (this.backT > 1.1) { this.backT = -20; this.want('back'); }
     const left = R.goal - me.x; if (left < 230 && left > 0) this.want('near'); if (R.foes.length > 1 && me.place === R.all.length && left < R.goal * 0.7) this.want('last'); if (left < R.goal * 0.4) for (const q of R.foes) if (!q.out && Math.abs(q.x - me.x) < 2.2) { this.want('close'); break; }
-    if (this.quiet > 11 && !this.next && !this.cur && left > 400) this.want('calm');
+    if (this.quiet > 6 && !this.next && !this.cur && left > 400) this.want('calm');
   }
 }
 export { SAY, NAME };
