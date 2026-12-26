@@ -59,7 +59,7 @@ void main(){
   float df=max(dot(N,uSunD),0.); colr*=mix(1.,.80+.28*df,max(up,.35));
   float fr=.022+.86*pow(1.-ne,5.); vec3 R=reflect(-E,N); R.y=abs(R.y); vec3 rf=sky(R); if(uNight>.35)rf+=comets(toW(R))*uNight*(1.-uStorm); colr=mix(colr,rf,clamp(fr,0.,.86)*(1.-.5*vHo*step(.01,up)));
   float gl=mix(520.,90.,ss(20.,600.,dist)); vec3 Hh=normalize(uSunD+E); float cl=dome(uSunD).a;
-  colr+=uSunC*pow(max(dot(N,Hh),0.),gl)*mix(mix(1.7,.62,ss(.05,.4,up)),.55,ss(20.,600.,dist))*(.25+.75*cl)*mix(1.,.35+1.1*c.r,ss(.05,.4,up))*(1.-uStorm*.85)*(1.-uNight*.35);
+  colr+=.35*uSunC*pow(max(dot(N,Hh),0.),gl)*mix(mix(1.7,.62,ss(.05,.4,up)),.55,ss(20.,600.,dist))*(.25+.75*cl)*mix(1.,.35+1.1*c.r,ss(.05,.4,up))*(1.-uStorm*.85)*(1.-uNight*.35);
   // стена течёт: вода поднимается по ней струями, у подошвы темнее, у губы просвечивает
   if(up>.01){ float fy=vQ.y-uT*(1.8+2.2*up),nrw=exp(-dist*.012),X=vP.x+(texture2D(uN,vec2(vP.x*.013,fy*.021)).r-.5)*16.+vQ.y*.30; float s1=texture2D(uN,vec2(X*.075,fy*.030)).r-.5,s2=texture2D(uN,vec2(X*.24+.3,fy*.085)).r-.5,s3=texture2D(uN,vec2(X*.80+.6,fy*.24)).r-.5; float st=(s1*1.15+s2*.85*nrw+s3*.5*nrw*nrw)*ss(.02,.30,up)*(1.-vK);
     colr*=1.+st*(.26+.24*up); colr=mix(colr,uGlowC*1.02,clamp(ss(.10,.50,st)*(.04+.50*up*up)*(.6+.6*back),0.,.5)); colr=mix(colr,uDeep*.80,ss(.12,.45,-st)*.30*(1.-up)); colr*=1.-.17*ss(.01,.09,up)*(1.-ss(.10,.34,up)); colr+=uSunC*pow(max(dot(normalize(N+T*(s2*.9+s3*.5)),Hh),0.),120.)*.22*nrw*(1.-uStorm*.8)*(1.-uNight*.4); }
@@ -70,7 +70,7 @@ void main(){
   float amt=up*(.20+.03*vSt+.06*vHo)+up*big*.24+vLp*(.22+.5*vHo)+vBk*.42-uBio*.04-uPl*.03; float thr=1.10-amt,wd=.11+fwidth(val)*1.2; float foam=ss(thr-wd,thr+wd,val)*(.55+.45*nearF)*ss(.0,.04,up+vLp+vBk)*mix(1.,.30+.70*ss(.10,.60,web),up*vSt);
   foam=max(foam,vLp*vHo*ss(.25,.75,c.r+vLp*.45));
   // кружево пены, как на большой воде: рваная сеть у подошвы, в ложбинах и языками вверх по стене
-  if(uLace>.01){ float l1=texture2D(uN,ql*vec2(.030,.022)+nl*.02).g,l2=texture2D(uN,ql*vec2(.085,.060)-nl*.015+vec2(.0,uT*.006)).g,cell=abs(l1-.5)+abs(l2-.5)*.8,net=1.-ss(.035,.035+.10+fwidth(cell),cell),lp9=ss(.42,.62,texture2D(uN,ql*vec2(.0085,.0062)).r+(1.-up)*.06-ss(.05,.55,up)*.16); foam=max(foam,net*lp9*uLace*(1.-.55*ss(.35,.9,up))*(1.-vK)); }
+  if(uLace>.01){ float l1=texture2D(uN,ql*vec2(.030,.022)+nl*.02).g,l2=texture2D(uN,ql*vec2(.085,.060)-nl*.015+vec2(.0,uT*.006)).g,cell=abs(l1-.5)+abs(l2-.5)*.8,net=1.-ss(.035,.035+.10+fwidth(cell),cell),lp9=ss(.42,.62,texture2D(uN,ql*vec2(.0085,.0062)).r+(1.-up)*.06-ss(.05,.55,up)*.16); foam=max(foam,net*lp9*uLace*.35*(1.-.55*ss(.35,.9,up))*(1.-vK)); }
   // пена открытой воды: барашки в шторм и кружево у берега
   { float w1=texture2D(uN,q*.11+nn*.03).g,w2=texture2D(uN,q2*.043-uT*.003).g,cap=ss(1.02-uStorm*.30,1.22-uStorm*.26,w1*.6+w2*.6+(a.r-.5)*.8+min(vP.y-.4,1.6)*.16*uStorm)*.8; float rn=.5+.5*sin(dep*3.4+uT*.85+a.r*11.),lace=ss(.62,.92,w1*.62+texture2D(uN,q*.45+nn*.05).g*.42+rn*.22),sh=1.-ss(.25,2.6,dep); foam=max(foam,(1.-up)*max(cap*(1.-ss(.0,.22,up))*step(.01,uStorm+max(uChop-1.1,0.)),sh*lace*.85+(1.-ss(.02,.20,dep+(w1-.5)*.12))*.8)); }
   float mt=ss(.15,.95,a.r*.5+b.r*.45+c.r*.35-.12); vec3 fc=uFoam*mix(.84+.16*df,.55+.8*b.r,uBio)*mix(1.,.45,uNight*(1.-uBio)),mound=uFoam*mix(mix(.60,1.04,mt)*(.86+.16*df),mt*mt*1.1,uBio)*mix(1.,.45,uNight*(1.-uBio));
@@ -78,13 +78,13 @@ void main(){
   float rd=length(vP-uRider); colr+=uBio*uFoam*exp(-rd*.45)*(.25+.8*web2);
   if(uPl>.01){ // планктон: вспыхивает там, где воду тронули
     vec3 pc=mix(vec3(.04,.62,1.),vec3(.25,1.,.85),b.r); float sp=pow(d.r*c.g,7.)*(.5+.5*sin(uT*4.+d.b*60.));
-    colr+=uPl*pc*(rg*(.55+1.5*web2*web2+2.*sp)+foam*(.30+.55*web2)+vK*mt*1.05+vLp*.85+thin*pow(web2,4.)*1.3+sp*5.*exp(-dist*.03)*(.25+up+rg*2.)+ss(.45,.8,texture2D(uN,q*.008+uT*.0006).r)*.05); colr+=uPl*pc*exp(-rd*.5)*.18*(.4+web3); }
+    colr+=uPl*pc*(rg*(.55+1.5*web2*web2+2.*sp)+foam*(.30+.55*web2)+vK*mt*1.05+vLp*.85+thin*pow(web2,4.)*1.3+sp*1.4*exp(-dist*.03)*(.25+up+rg*2.)+ss(.45,.8,texture2D(uN,q*.008+uT*.0006).r)*.05); colr+=uPl*pc*exp(-rd*.5)*.18*(.4+web3); }
   colr+=mix(uGlowC,vec3(.3,.9,1.),uNight)*call*.42;
   if(uBio>.5){
     float ph=vP.x*.010+ql.y*.035+uT*.35+big*3.; vec3 nb=mix(vec3(.05,.95,1.),vec3(.62,.22,1.),.5+.5*sin(ph)); nb=mix(nb,vec3(1.,.18,.72),ss(.55,1.,sin(ph*.63+1.3))*.8);
-    float vein=pow(web2,5.)*1.1+pow(web3,7.)*nr*.9,puls=pow(.5+.5*sin(vP.x*.09-uT*3.1+up*2.5),8.); float lum=dot(colr,vec3(.33));
+    float vein=(pow(web2,5.)*1.1+pow(web3,7.)*nr*.9)*.45,puls=pow(.5+.5*sin(vP.x*.09-uT*3.1+up*2.5),8.); float lum=dot(colr,vec3(.33));
     colr=mix(colr,lum*nb*1.5,clamp(foam+vK,0.,1.)*.75); colr+=nb*(vein*(.20+.85*up)*(1.+1.6*puls)+up*up*.16+vLp*.65)*(1.-vK*.6);
-    float sp=pow(d.r*c.g,9.)*(.5+.5*sin(uT*5.+d.b*60.)); colr+=(nb+.4)*sp*14.*exp(-dist*.02); colr+=nb*exp(-rd*.32)*.22; }
+    float sp=pow(d.r*c.g,9.)*(.5+.5*sin(uT*5.+d.b*60.)); colr+=(nb+.4)*sp*3.*exp(-dist*.02); colr+=nb*exp(-rd*.32)*.22; }
   if(uLava>.5){
     float e1=texture2D(uN,ql*vec2(.030,.016)+nl*.018+vec2(uT*.002,0.)).g,e2=texture2D(uN,ql*vec2(.10,.055)+nl*.03).g,ht=e1*.62+e2*.38+(a.r-.5)*.5+up*.16+vLp*.45+vHo*up*.10;
     float hw=.10+fwidth(ht),h1=ss(.60-hw,.80+hw,ht)*(1.-.75*exp(-rd*.16)),h2=ss(.80,1.10,ht); vec3 crust=vec3(.115,.055,.06)*(.45+.9*c.r)*(.55+.9*df)+uSunC*pow(max(dot(N,Hh),0.),40.)*.25;

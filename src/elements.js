@@ -28,7 +28,7 @@ export class Elements {
   reset() { for (const e of this.ents) if (e.off) e.off(); this.ents = []; for (const b of this.bolts) b.m.visible = false; for (const q of this.pl || []) { q.k = 0; q.on = 0; q.mesh.visible = false; } this.g.scn.U.uFlash.value = 0; }
   // ---------- применение ----------
   // быстрые клавиши: геймпад, U I и кнопки телефона. Прицел живёт в targeting.js
-  input(me, inp) { const A = this.g.aim, ks = [inp.a1, inp.a2, inp.a3, inp.flow]; this.dk ||= []; for (let i = 0; i < 4; i++) { if (ks[i] && !this.dk[i]) A.down(i, 'pad'); if (!ks[i] && this.dk[i]) A.up(i, 'pad'); this.dk[i] = !!ks[i]; } }
+  input(me, inp) { return; const A = this.g.aim, ks = [inp.a1, inp.a2, inp.a3, inp.flow]; this.dk ||= []; for (let i = 0; i < 4; i++) { if (ks[i] && !this.dk[i]) A.down(i, 'pad'); if (!ks[i] && this.dk[i]) A.up(i, 'pad'); this.dk[i] = !!ks[i]; } }
   no(why, i) { const g = this.g; if (g.t - (this.nt || 0) < 0.4) return; this.nt = g.t; g.audio.tone(150, 0.1, 0.1, 'square'); if (g.ui.deny) g.ui.deny(i, why); }
   // команда: кто, какая способность, куда, с каким зарядом
   use(c) {

@@ -44,7 +44,8 @@ class Foe {
   free() { this.g.scene.remove(this.G); this.G.remove(this.rig.group, this.bM); }
   step(dt) {
     const R = this.race, g = this.g, r = this.r, e = this.fx; let w = this.w; if (this.out) { this.G.visible = false; return; } stepFx(e, dt); this.hopCd -= dt; this.cd[0] -= dt; this.cd[1] -= dt; const near = Math.abs(r.x - g.r.pos.x) < 260; let pose = 'ride', o = { deck: 0.035, wind: 0.7, lean: 0 };
-    if (this.air) {
+    if (this.d.net) { this.air = null; pose = g.net.drive(this, dt, Q, basis, UP); w = this.w; }
+    else if (this.air) {
       const a = this.air; a.t += dt; const k = Math.min(1, a.t / a.T); r.x += a.vx * dt; const z = R.zc + a.z0 + (a.z1 - a.z0) * k + (bend(a.w, r.x) - a.b0) * k; this.pos.set(r.x, a.y0 + a.vy * a.t - a.g * a.t * a.t / 2, z); if (k > 0.35) { const P = frame(a.w, r.x, vOf(a.f1), this.F).P, q = ss(0.35, 1, k); this.pos.z += (P.z - z) * q; this.pos.y += (P.y + 0.09 - (a.y0 + a.vy * a.T - a.g * a.T * a.T / 2)) * q; } a.sp += dt * a.sv; const cs = Math.cos(a.sp), sn = Math.sin(a.sp); void cs; void sn;
       Q.setFromAxisAngle(UP, -Math.atan2((a.z1 - a.z0) / a.T, a.vx) * (1 - k) + a.sp); Q.multiply(Q2.setFromAxisAngle(AZ, 0.35 * (0.5 - k))); this.q.slerp(Q, 1 - Math.exp(-12 * dt)); pose = k < 0.2 ? 'float' : k > 0.8 ? 'reach' : a.grab; if (k >= 1) { this.air = null; this.w = a.w; r.v = vOf(a.f1); r.V = a.vx * 0.98; r.th = -0.35; r.thv = 0; if (near) { this.splash(30); g.audio.at(this.pos, () => g.audio.splash(0.4)); } }
     } else {
@@ -79,7 +80,7 @@ class Foe {
     const R = this.race, r = this.r, N = R.nav; this.think -= dt; if (this.hopCd <= 0 && !this.xing && this.think < 0) { // раз в пару секунд смотрим, где вода живее впереди
       this.think = 1.4 + Math.random() * 2.2; let b = null; const val = (q) => N.score(q, r.x) + 0.1 * (q.lane - w.lane) * (this.d.risk * 2 - 0.6) + 0.12 * Math.random() - (q === w ? 0 : 0.1); for (const q of [w, ...R.lanes(w)]) { const s = val(q); if (!b || s > b.s) b = { q, s }; }
       if (b.q !== w && r.x < R.goal - 60) { const dir = b.q.lane - w.lane; if (Math.random() < 0.55 || this.r.v > VL) this.hop(b.q); else { this.xing = dir; this.xt = 0; } } }
-    if (this.d.style === 'block' && this.hopCd <= 0 && !this.xing && R.me.w && R.me.w !== w && !R.me.air && r.x > R.me.x && r.x < R.me.x + 40 && Math.random() < dt * 0.45 && R.lanes(w).includes(R.me.w)) { this.hop(R.me.w); return; } if (this.d.style) R.el.style(this, dt); if (this.el && R.go && !R.over) R.el.think(this, dt);
+    if (this.d.style === 'block' && this.hopCd <= 0 && !this.xing && R.me.w && R.me.w !== w && !R.me.air && r.x > R.me.x && r.x < R.me.x + 40 && Math.random() < dt * 0.45 && R.lanes(w).includes(R.me.w)) { this.hop(R.me.w); return; }
   }
   // переход по воде: через подошву вперёд или через гребень назад
   crossing(dt, w, f) {

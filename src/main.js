@@ -1,3 +1,4 @@
+import { Net } from './net.js';
 import * as THREE from '../vendor/three.module.js';
 import { createScenery, createPost } from './scenery.js';
 import { Game, CONTEST, SKILLS } from './game.js';
@@ -95,8 +96,8 @@ game.ws = save.world; game.keep = store; game.gift = (n) => { save.stars += n; s
 window.__game = game; window.__sea = sea; audio.cam = cam; const rh = createRaceHud(game); Object.assign(ui, { count: rh.count, pass: rh.pass, finish: rh.finish, foeCast: rh.foeCast, voice: rh.voice, wheel: rh.wheel, wheelSel: rh.wheelSel, photo: (p) => { if (club.view === 'res') club.film9(); else if (game.race.on) rh.photo(p); }, film: (on) => { $('#film').className = on ? 'on' : ''; document.body.classList.toggle('filming', on); }, press: rh.press, cast: rh.cast, deny: rh.deny, deny3: rh.deny3, levelUp: rh.levelUp, hitMark: rh.hitMark, meet(id) { const c = save.career, first = !(c.meets ||= {})[id]; c.meets[id] = (c.meets[id] || 0) + 1; if (first) { store(); ui.toast(`Новая встреча стихий: ${MEETS[id].name}`); } }, raceEnd(res) { pend = res; } }); let pend = null;
 
 // ---------- управление ----------
-const padS = [], SPK = ['KeyE', 'KeyR', 'KeyF'], spare = (i) => { const R = game.race, A = game.aim; R.chg.use(R.me, i, i === 2 && A.seen && !A.touch ? A.pick(A.nx, A.ny) : null); }; // щит, печать, обманка
-const AIMK = ['Digit1', 'Digit2', 'Digit3', 'Digit4'], UPK = ['KeyZ', 'KeyX', 'KeyC', 'KeyV'], inRace = () => screen === 'play' && !paused && game.race.on; // в гонке курсор свободен: им целятся
+const padS = [], SPK = ['KeyE', 'KeyR', 'KeyF'], spare = () => {}; // щит, печать, обманка
+const AIMK = [], UPK = [], inRace = () => screen === 'play' && !paused && game.race.on; // в гонке курсор свободен: им целятся
 const down = new Set(), touch = { x: 0, y: 0, jump: false, g1: false, g2: false, g3: false, flow: false, exit: false, skip: false, a1: false, a2: false }, mb = { a1: false, a2: false };
 const tap = new Set(), K = (...c) => c.some((k) => down.has(k) || tap.has(k)); // tap держит короткое нажатие до следующего кадра, иначе оно теряется
 addEventListener('keydown', (e) => {
@@ -163,7 +164,7 @@ function launch(b = board()) {
 }
 // ---------- состязание ----------
 function race(ev) { audio.start(); audio.mute(save.sound); audio.music = save.music; if (document.pointerLockElement) document.exitPointerLock(); openPanel(null); if (document.activeElement) document.activeElement.blur(); show('play'); document.body.dataset.panel = ''; game.auto = false; game.lvl = 99; nowEv = ev; audio.tune(ev.kind === 'lesson' ? 'sea' : ev.track === 'ninth' ? 'last' : ev.kind === 'boss' ? 'boss' : 'race'); game.start(raceSpot(ev), 'race', ev.board || board(), rider()); for (const k of ['#hint', '#wipe', '#trick', '#toast', '#wave', '#legend', '#tip', '#ann']) $(k).className = ''; $('#time').hidden = true; $('#table').hidden = true; $('#fact').hidden = true; card = 0; mapOn(false); ui.talk(null); ui.goal(''); document.body.classList.remove('world'); $('#fade').style.opacity = 0; resize(); rh.open(ev); game.race.el.prime(); if (!window.__dbg.hold) { chill = 3; $('#fade').style.opacity = 1; } }
-let nowEv = null; function endRace(res) { rh.close(); audio.tune('sea'); const e = nowEv; nowEv = null; const M9 = game.race.minds; M9.last = res && e && e.id !== 'les' && !e.gym ? M9.result(save.career.rel ||= {}) : []; menu(); club.done(res, e || {}); if (club.view === 'res') game.beach.focus = 'rider'; }
+let nowEv = null; function endRace(res) { rh.close(); audio.tune('sea'); const e = nowEv; nowEv = null; if (e && e.id === 'duo') { menu(); net.finished(res); return; } const M9 = game.race.minds; M9.last = res && e && e.id !== 'les' && !e.gym ? M9.result(save.career.rel ||= {}) : []; menu(); club.done(res, e || {}); if (club.view === 'res') game.beach.focus = 'rider'; }
 function factCard() { const f = FACTS[save.fact++ % FACTS.length]; tipI = save.fact; store(); $('#fact b').textContent = f[0]; $('#fact p').textContent = f[1]; const s = spot(); $('#fact').style.setProperty('--a', s.c.mid); $('#fact').style.setProperty('--b', s.c.deep); $('#fact').hidden = false; card = 7.5; }
 function mapOn(on) { $('#map').hidden = !on; if (on) game.world.drawMap($('#map canvas')); }
 function dropCard() { if (!card) return; card = 0; $('#fact').hidden = true; down.clear(); tap.clear(); lock(); }
@@ -302,7 +303,11 @@ for (const k in FOES) rh.faces[k] = `pic/${k}.jpg`;
 const shop = createWorkshop({ save, store, audio, show: (b) => { game.setLook(b, rider()); rack(); $('#mBoard').textContent = b.name; }, has: (k, v) => club.has(k, v), lock: (k, v) => club.lock(k, v) });
 game.photo = new Photo(game, shot); game.mast = new Mastery(game, { save, store }); game.coach = new Coach(game, { save, store });
 const club = createClub({ game, save, store, audio, race, openPanel, faces, addXP, tc: rh.tc, touch: isTouch, useOwn, home() { openPanel(null); document.body.classList.remove('ob'); renderMenu(); } });
-window.__dbg = { club, shop, useOwn, endRace, dropCard, launch, race, FOES, openPanel, addXP, levelOf, portraits, faces, BOARDS, SPOTS, RIDERS, hold: false, hud, renderer, play, menu, save, CONTEST, scn, cam, draw, frame(n, inp, dt = 1 / 60) { for (let i = 0; i < n; i++) game.step(dt, { steer: 0, ...inp }); draw(); } };
+// вдвоём: соперник в гонке это друг из сети
+const net = new Net(game, { rider: () => save.rider || RIDERS[0].id, start(seed, peer) { const c = save.career, look = RIDERS.find((r) => r.id === peer.rider) || RIDERS[0]; c.el = 'water'; c.els = ['water']; c.tut = Math.max(c.tut || 0, 4); FOES.net = { id: 'net', name: 'Друг', team: 'gale', look: { ...look }, board: 'neon', el: 'water', pace: 1, risk: 0.3, wits: 0.3, net: true }; rh.faces.net = rh.faces[look.id]; if (game.race.on) { game.race.end(); rh.close(); } club.start({ id: 'duo', rank: 9, kind: 'speed', name: 'Вдвоём', track: 'reef', foes: ['net'], seed, rep: 0, stars: 0, say: ['Друг', ''] }); } });
+$('#bDuo').onclick = () => { audio.start(); net.open(); };
+{ const room = new URLSearchParams(location.search).get('room'); if (room) net.open(room); }
+window.__dbg = { net, club, shop, useOwn, endRace, dropCard, launch, race, FOES, openPanel, addXP, levelOf, portraits, faces, BOARDS, SPOTS, RIDERS, hold: false, hud, renderer, play, menu, save, CONTEST, scn, cam, draw, frame(n, inp, dt = 1 / 60) { for (let i = 0; i < n; i++) game.step(dt, { steer: 0, ...inp }); draw(); } };
 marks.push(['сцена', performance.now() - T0]); portraits([rider()]); marks.push(['герой', performance.now() - T0]);
 function warm() { // шейдер зависит от числа горящих ламп: лампы спрятанных мест гасим, иначе готовится не тот вариант
   const hid = [], lamps = []; cam.layers.enableAll(); scene.traverse((o) => { if (o.isLight && o.visible) for (let q = o.parent; q; q = q.parent) if (!q.visible) { lamps.push(o); break; } }); for (const o of lamps) o.visible = false;

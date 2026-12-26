@@ -46,6 +46,7 @@ export function buildArena(def, rnd = Math.random) {
       if (x < 20) h = Math.max(h, w.list[0].h);
       // живой вал: вершины и плечи разной высоты, рисунок из трёх несовпадающих ритмов не повторяется
       if (big && h > fl) h = fl + (h - fl) * (1 + ss(30, 160, x) * (0.2 * Math.sin(x * 0.031 + lane * 2.1) * Math.sin(x * 0.0127 + lane * 4.7 + 1) + 0.09 * Math.sin(x * 0.0713 + lane * 1.3)));
+      if (big && h > fl) h = fl + (h - fl) * (0.4 + 0.6 * ss(60, 420, x));
       pr.h[j] = pr.h1[j] = h; pr.st[j] = st / W; pr.dz[j] = dz / W * (lane ? 0.8 : 0.3) * slack;
     }
     const feats = []; for (const q of w.list) { const A = Math.max(q.a, 0), B = Math.min(q.b, goal - 30), L = B - A; if (L < 120 || (solo ? false : k !== 'm' && A < 60)) { if (L >= 260) feats.push(...q.K.feat(A + 130, L - 130, rnd)); continue; } feats.push(...q.K.feat(A, L, rnd)); marks.push({ x: A, k, n: q.kind }); }

@@ -34,7 +34,7 @@ vec3 comet1(vec3 w,vec3 C,vec3 T,float k,float L){ vec3 B=cross(C,T); float z=do
 vec3 meteor(vec3 w,float T,float s){ float a=uT/T+s,i=floor(a),f=fract(a)*T; vec3 h=fract(sin(vec3(i*12.98+s*7.,i*78.23+s,i*37.7+s*3.))*43758.5453); if(f>1.1)return vec3(0.); vec3 C=normalize(vec3(h.x*2.-1.,.35+.5*h.y,-.35-h.z)),D=normalize(cross(C,normalize(vec3(h.y-.5,1.,h.x-.5)))*(h.z>.5?1.:-1.)-C*.02-vec3(0.,.55,0.)); D=normalize(D-C*dot(C,D)); float p=dot(w-C,D)-f*.75+.3,q=length((w-C)-D*dot(w-C,D)); return vec3(.95,.97,1.)*exp(-q*q*160000.)*ss(-.26,0.,p)*step(p,0.)*ss(0.,.12,f)*ss(1.1,.6,f)*2.6; }
 vec3 comets(vec3 w){ return comet1(w,normalize(vec3(-.42,.36,-.83)),normalize(vec3(.62,.62,-.045)),1.55,.72)+comet1(w,normalize(vec3(.70,.55,.46)),normalize(vec3(-.55,.62,.10)),.8,.34)*.8+meteor(w,6.5,.13)+meteor(w,9.7,.62); }`;
 export const GLSL_CAUS = /* glsl */`
-float caus(vec2 p,float t){float a=texture2D(uN,p*.052+t*vec2(.0125,.008)).g,b=texture2D(uN,p*.067-t*vec2(.009,.0135)).g;return pow(min(a,b)*1.55,3.2)*(1.-uNight*.72);}`;
+float caus(vec2 p,float t){float a=texture2D(uN,p*.052+t*vec2(.0125,.008)).g,b=texture2D(uN,p*.067-t*vec2(.009,.0135)).g;return pow(min(a,b)*1.55,3.2)*(1.-uNight*.92);}`;
 
 // час, верх, горизонт, солнце, глубина, толща воды, просвет гребня, пена, прямой свет, рассеянный
 const K = [

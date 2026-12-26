@@ -29,7 +29,7 @@ export class Sky {
     env.speed = 0; env.next = 1e9; env.tod = P.h; this.amp += (P.amp - this.amp) * Math.min(1, dt * 0.5);
     if (!this.told && g.race.go) { this.told = true; g.ui.toast(P.say); }
     const night = env.night, dawn = P === PHASES.dawn; this.dots.visible = night > 0.15 || dawn;
-    g.scn.plank = Math.max(night, dawn ? 0.35 : 0);
+    g.scn.plank = 0.65 * Math.max(night, dawn ? 0.35 : 0);
     if (this.dots.visible && (this.tick ^= 1)) {
       const A = this.dots.geometry.attributes.position, c = g.r.pos; this.dots.material.opacity = dawn ? 0.5 : 0.95;
       for (let i = 0; i < N; i++) { const s = this.seed[i]; s[0] -= (g.r.V || 10) * dt * 2; if (s[0] < -45) s[0] += 130; const X = c.x + s[0], Z = c.z + s[2] + Math.sin(g.t * s[4] + s[3]) * 1.5, W = g.w, inW = W && inBand(W, X, Z) !== null, y = inW ? faceAt(W, X, Z).y : seaY(X, Z); A.setXYZ(i, X, y + 0.12 + 0.5 * s[1] * Math.abs(Math.sin(g.t * s[4] * 1.7 + s[3])), Z); }

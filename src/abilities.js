@@ -51,6 +51,6 @@ export class Power {
     if (this.pts > 0 && (!this.who.me || (this.wait += dt) > 14)) { this.wait = 0; let b = 0; for (let i = 1; i < 3; i++) if (!this.lock[i] && this.lv[i] < MAXL && (this.lv[b] >= MAXL || this.use[i] > this.use[b])) b = i; this.up(b); }
   }
   // сгусток: запас и половина уровня
-  orb() { this.got++; this.e += 0.16 + (this.own.orb || 0); if (++this.ess >= 2 && this.lv.some((l, i) => l < MAXL && !this.lock[i])) { this.ess = 0; this.pts++; this.wait = 0; return true; } return false; }
+  orb() { this.got++; this.e += 0.16 + (this.own.orb || 0); return false; if (++this.ess >= 2 && this.lv.some((l, i) => l < MAXL && !this.lock[i])) { this.ess = 0; this.pts++; this.wait = 0; return true; } return false; }
   up(i) { if (this.pts <= 0 || this.lock[i] || this.lv[i] >= MAXL) return false; this.pts--; this.lv[i]++; this.wait = 0; const g = this.race.g; if (this.who.me) { g.audio.ring(); g.kick = Math.max(g.kick || 0, 0.5); if (g.ui.levelUp) g.ui.levelUp(i, this.lv[i]); } return true; }
 }

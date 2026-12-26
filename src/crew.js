@@ -8,7 +8,7 @@ import { seaY, inWater } from './wave.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), clamp = (x, a, b) => Math.max(a, Math.min(b, x)), damp = (a, b, l, dt) => a + (b - a) * (1 - Math.exp(-l * dt)), R0 = Math.random, PI = Math.PI, UP = V(0, 1, 0), t0 = V(), t1 = V(), t2 = V(), q0 = Q(), E = new THREE.Euler();
 const SC = 1.3; // размах крыльев около 3,3 м: видно и с десяти метров
 // место съёмки: вперёд по ходу, вбок к открытой воде, вверх; T: сколько держать
-export const SHOTS = { side: [6, 5.2, 2.5], front: [8.6, 1.9, 1.7], high: [3.5, 4.6, 6], low: [7.5, 4.6, -1.4], tube: [12.5, 1.4, 0.5], chase: [-3.2, 5.2, 2.4], wide: [12, 7.5, 4.6], fall: [2.2, 3.6, 3.6], meet: [3.4, 2.2, 1.5] };
+export const SHOTS = { side: [0, 8, 4.5], front: [1.5, 8.5, 4], high: [-1, 7, 7], low: [1, 8, 2.5], tube: [2, 6.5, 2.5], chase: [-4.5, 6.5, 4], wide: [2, 10, 5.5], fall: [2.2, 3.6, 3.6], meet: [3.4, 2.2, 1.5] };
 const node = (P, x, y, z) => { const G = new THREE.Group(); G.position.set(x, y, z); P.add(G); return G; }, put = (P, m, x, y, z) => { m.position.set(-x, -y, -z); P.add(m); return m; };
 
 export class Crew {

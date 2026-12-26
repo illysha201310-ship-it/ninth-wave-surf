@@ -150,13 +150,13 @@ export class Bend {
     const k9 = Math.min(innerWidth, innerHeight);
     const dir = list[0] === 'side' ? Math.sign(T1[0] - T0[0]) || 1 : Math.sign((T0[0] + T1[0]) / 2 / k9 - h.x) || 1;
     if (pair) { g.ui.toast('ДВЕ РУКИ!'); R.emit('two', { who: me }); } else if (lv === 3) R.emit('big', { who: me });
-    if (pair || lv >= 2) (g.impact ||= new Impact(g)).hit(pair ? '#ff2bd6' : ['#19f6ff', '#19f6ff', '#ffd400'][lv - 1], pair ? 2 : lv - 1);
+    if (pair) (g.impact ||= new Impact(g)).hit(pair ? '#ff2bd6' : ['#19f6ff', '#19f6ff', '#ffd400'][lv - 1], pair ? 2 : lv - 1);
     R.emit('form', { list, pair });
     if (pair) this.fx.push({ t: 0, f: ((has) => (has('shield') ? 'dome' : has('wall') ? 'dragon' : has('mass') ? 'part' : 'tsunami'))((k) => list.includes(k) || !!this.prev9?.includes(k)), lv: 3, pw: pw * 1.35, dir, tg: { ...tg }, way, from, step: null }); this.prev9 = list;
     if (pair) this.fx = this.fx.filter((q9) => !q9.pre9 || q9.step);
     const wait = both && this.two9 ? 0.45 : 0;
     if (!pair) list.forEach((f, i) => this.fx.push({ t: -i * 0.42 - wait, pre9: wait > 0, f, lv, pw, dir, tg: { ...tg }, way, from, step: null }));
-    this.stat.cast++; g.kit.act('throwP', 0.45); g.rig.hit(-3 - lv * 2); if (lv === 3) { g.stop = 0.1; g.shake = Math.max(g.shake, 0.7); }
+    this.stat.cast++; g.kit.act('throwP', 0.45); g.rig.hit(-3 - lv * 2); if (lv === 3) { g.shake = Math.max(g.shake, 0.7); }
     g.ui.toast(list.map((f) => this.S.names[f]).join(' → ') + (rush + air > 0.08 ? `  ·  с разгона +${Math.round((rush + air) * 100)}%` : ''));
     // свой голос у каждой формы
     const au = g.audio; list.forEach((f, i) => { const d = i * 0.42; if (f === 'jet') au.tone(900, 0.22, 0.16, 'sine', d, 240); else if (f === 'wall') { au.tone(70, 1.1, 0.32, 'sawtooth', d, 45); au.tone(140, 0.9, 0.14, 'triangle', d, 90); } else if (f === 'vortex') for (let k = 0; k < 4; k++) au.tone(300 + 130 * k, 0.3, 0.11, 'sine', d + k * 0.11, 520 + 130 * k); else if (f === 'rise') au.tone(90, 1.2, 0.3, 'triangle', d, 330); else au.tone(260, 0.7, 0.34, 'sine', d, 38); }); au.whoosh(); au.splash(0.4 + lv * 0.25); R.emit('cast', { bend: true, who: me, id: this.S.id, ult: lv === 3, k: a.k, tg: tg.foe, x: tg.x, w: tg.w }); return true;
@@ -268,8 +268,26 @@ export class Bend {
   side(e) {
     const g = this.g, R = g.race, me = R.me; let foe = null, bd = 55 + e.lv * 12;
     for (const f of R.foes) { if (f.out || f.done || this.sideOf(f.pos) !== e.dir) continue; const d = f.pos.distanceTo(me.pos); if (d < bd) { bd = d; foe = f; } }
-    if (foe) e.way = [{ w: foe.w, x: foe.x, v: foe.r.v, foe }]; else { g.ui.toast(e.dir < 0 ? 'Слева никого' : 'Справа никого'); const t = this.target(e.lv, this.g.race.me.pos.clone().project(g.cam).x + e.dir * 0.6, -0.1); e.way = [{ w: t.w, x: t.x, v: t.v, foe: null }]; }
-    return this.path(e);
+    if (!foe) g.ui.toast(e.dir < 0 ? 'Слева никого' : 'Справа никого'); else if (foe.d.net) g.net.send({ t: 'atk' });
+    const lv = e.lv, W = this.walls.find((q) => !q.busy) || this.walls[0], q = W.m.geometry.attributes.position, cr = V3().setFromMatrixColumn(g.cam.matrixWorld, 0), zs = Math.sign(cr.z * e.dir) || e.dir;
+    const free = V3(10, 0, zs * (20 + lv * 7)), D = V3(), C = V3(), d = V3(), s9 = V3(), T = clamp((foe ? foe.pos.distanceTo(me.pos) : free.length()) / 45, 0.4, 0.95); let hit = false; W.busy = true;
+    g.audio.noise(160, 900, T + 0.4, 0.6, 'lowpass'); this.burst(me.pos.clone(), 40 + lv * 30, 5 + lv);
+    return (dt) => {
+      const u = e.t / T; if (u >= 1.55) { W.busy = false; W.m.visible = false; return true; }
+      const k = Math.min(1, u); if (foe && !foe.out) D.copy(foe.pos).sub(me.pos); else D.copy(free);
+      C.copy(me.pos).addScaledVector(D, 0.45 * k + 0.55 * k * k); C.y = Math.max(g.wet(C.x, C.z), C.y - 3);
+      d.set(D.x, 0, D.z).normalize(); s9.set(-d.z, 0, d.x);
+      const fade = u < 1 ? 1 : clamp(1 - (u - 1) / 0.55, 0, 1), H = (4 + lv * 2.4) * (0.35 + 0.65 * k) * fade, wide = (10 + lv * 4) * (0.5 + 0.5 * k);
+      for (let j = 0; j <= 10; j++) for (let i = 0; i <= 36; i++) {
+        const s = i / 36, h = j / 10, off = (s - 0.5) * wide, arc = Math.pow(Math.sin(Math.PI * (0.05 + 0.9 * s)), 0.6), hh = H * arc * (0.86 + 0.14 * Math.sin(s * 15 - g.t * 11));
+        const fw = h * h * hh * 0.85 - off * off / wide * 0.7; /* гребень загибается вперёд, края отстают */
+        q.setXYZ(j * 37 + i, C.x + s9.x * off + d.x * fw, C.y - 0.8 + hh * h * (1.55 - 0.55 * h), C.z + s9.z * off + d.z * fw);
+      }
+      q.needsUpdate = true; W.m.geometry.computeVertexNormals(); W.m.visible = true; W.u.uA.value = fade;
+      for (let i = 0; i < dt * 220 * fade; i++) { const off = R1() * wide * 0.5; g.scn.spray(C.x + s9.x * off + d.x * H * 0.8, C.y + H * (0.7 + R0() * 0.4), C.z + s9.z * off + d.z * H * 0.8, me.V + d.x * 9 + R1() * 4, 2 + R0() * 7, CZ + d.z * 9 + R1() * 3, 0.15 + R0() * 0.35, 0.8, this.S.spray, 0.85, 10, 0.3); }
+      if (k >= 1 && !hit) { hit = true; this.burst(C.clone(), 90 + lv * 50, 9 + lv * 2); this.sweep(C, 6 + lv); if (foe && !foe.d.net && !foe.out && Math.hypot(foe.pos.x - C.x, foe.pos.z - C.z) < 9 + lv * 2) this.strike(foe, 0.2 + 0.06 * lv, 1.3 + 0.4 * lv, { spin: true, sky: true, force: true }); }
+      return false;
+    };
   }
   // волна под доской: горб воды и подброс
   lift(e) {
@@ -301,7 +319,7 @@ export class Bend {
     const g = this.g, R = g.race, me = R.me; if (!R.on || !R.go || R.over || R.les) { this.th = null; this.thWait = 5; return; }
     const t = this.th;
     if (!t) {
-      if ((this.thWait = (this.thWait ?? 5) - dt) > 0 || g.r.state !== 'water') return;
+      if (R.ev && R.ev.id === 'duo') return; if ((this.thWait = (this.thWait ?? 5) - dt) > 0 || g.r.state !== 'water') return;
       const L = R.foes.filter((f) => !f.out && !f.done && f.pos.distanceTo(me.pos) < 70); if (!L.length) return;
       this.init(); this.dress('water'); const f = L[R0() * L.length | 0], q = this.take(); if (!q) return; q.busy = true; q.reset(V3()); const dir = this.sideOf(f.pos) || (R0() < 0.5 ? -1 : 1);
       this.th = { f, q, dir, t: 0, from: f.pos.clone().sub(me.pos) }; g.ui.toast(`${f.d.name} бьёт ${dir < 0 ? 'слева' : 'справа'}: ставь стенку!`); R.emit('duel', { name: f.d.name }); g.audio.noise(500, 2400, 1.5, 0.3, 'bandpass'); return;
@@ -310,7 +328,7 @@ export class Bend {
     t.q.follow(head, dt); t.q.u.uA.value = 1; this.show(t.q, me.pos, 1.5, g.t); this.th.head = head; if (R0() < dt * 120) { const H9 = head.clone().add(me.pos); g.scn.spray(H9.x, H9.y, H9.z, me.V + R1() * 8, R1() * 8, CZ + R1() * 8, 0.2 + R0() * 0.3, 0.6, this.S.spray, 0.85, 8, 0); }
     if (k < 1) return;
     const G = this.guard, blocked = (G && G.till > g.t && G.dir === t.dir) || g.r.inv > 0 || me.fx.inv > 0; t.q.busy = false; t.q.m.visible = false; this.th = null; this.thWait = 4 + R0() * 3; this.burst(me.pos.clone(), 50, 6);
-    if (blocked) { this.stat.block = (this.stat.block || 0) + 1; g.score += 250 * g.mult; g.ui.toast('Отбил!'); g.audio.ring(); R.cast.want('guard'); }
+    if (t.net) g.net.send({ t: 'res', ok: blocked ? 1 : 0 }); if (blocked) { this.stat.block = (this.stat.block || 0) + 1; g.score += 250 * g.mult; g.ui.toast('Отбил!'); g.audio.ring(); R.cast.want('guard'); }
     else { this.stat.took = (this.stat.took || 0) + 1; g.r.inv = 1.2; me.fx.inv = 1.2; g.r.V *= 0.68; g.r.wob = 1; g.mult = Math.max(1, g.mult - 1); g.shake = 0.8; this.bal = Math.min(this.bal, 0.3); g.ui.toast('Пропустил удар'); g.audio.thud(); R.cast.want('hurt', { он: t.f.d.name }); }
   }
   chain(from, n, got, k) { const R = this.g.race; let a = from; for (let i = 0; i < n; i++) { let b = null, d = 34; for (const f of R.foes) if (!got.has(f) && !f.out && !f.done) { const l = f.pos.distanceTo(a.pos); if (l < d) { d = l; b = f; } } if (!b) break; got.add(b); const P = a.pos.clone(), Q = b.pos; R.el.bolt(() => P, () => Q, 0.45, 1.2); this.strike(b, k, 0.8, { sky: true }); a = b; } }
@@ -322,14 +340,15 @@ export class Bend {
     for (const q of R.foes) if (!q.out && !q.done && q.pos.distanceTo(me.pos) < 6) this.strike(q, 0.1, 0.5, {});
     return true;
   }
-  strike(q, k, T, o) { const R = this.g.race; if (q.out || q.done || R.chg.guard(q, R.me)) return false; if (q.ch) R.chg.break(q, R.me); R.rx.hit(q, k * this.S.hit, T, R.me.ix, o); this.stat.hit++; (this.g.impact ||= new Impact(this.g)).hit('#ff2b3d', 1);
+  strike(q, k, T, o) { const R = this.g.race; if (q.d.net) { if (q.out || q.done) return false; this.g.net.send({ t: 'hit', k }); this.burst(q.pos.clone(), 90, 8); this.stat.hit++; return true; } if (q.out || q.done || (!o.force && R.chg.guard(q, R.me))) return false; if (q.ch) R.chg.break(q, R.me); R.rx.hit(q, k * this.S.hit, T, R.me.ix, o); this.stat.hit++; this.knock(q, k); (this.g.impact ||= new Impact(this.g)).hit('#ff2b3d', 1);
     if (this.el === 'bolt') { const P0 = R.me.pos.clone(); P0.y += 1.4; R.el.bolt(() => P0, () => q.pos, 0.28, 1.3); } return true; }
+  knock(q, k) { const g = this.g; if (!q.air) q.lift(0.9 + k * 2.5, 3 + k * 22, true); q.r.V *= 1 - Math.min(0.4, k * 1.3); q.splash(120); this.burst(q.pos.clone(), 110, 9); g.score += Math.round(2000 * k) * g.mult; g.ui.toast(`СБИТ: ${q.name}!`); g.shake = Math.max(g.shake, 0.5); g.audio.thud(); g.audio.splash(1); }
   // след стихии на воде: огонь греет, молния заряжает, земля оставляет камень
   mark(w, x, v, r, lv, stone) { const R = this.g.race; if (this.S.paint) R.field.paint(w, x, v, r + 2, 0.16, this.S.paint, 0.9, R.me.ix); if (stone && this.S.rock) R.stones.raise(w, x, v, 0.45 + 0.15 * lv, { T: 4 + lv, own: R.me }); }
   burst(P, n, up) { const g = this.g; n = Math.round(n * 1.6); up *= 1.2; for (let i = 0; i < n; i++) { const a = R0() * 6.28, k = R0() * up; g.scn.spray(P.x + Math.cos(a), P.y + 0.5, P.z + Math.sin(a), Math.cos(a) * k + 9, 3 + R0() * up * 1.4, CZ + Math.sin(a) * k, 0.15 + R0() * 0.55, 1.2, i % 3 ? this.S.spray : null, 0.85, 11, 0.4); } g.audio.at(P, () => g.audio.splash(1)); g.shake = Math.max(g.shake, 0.7 * clamp(1 - P.distanceTo(g.r.pos) / 70, 0, 1)); }
 
   step(dt) {
-    this.balance(dt); (this.teach ||= new Teach(this.g, this.g.race)).step(); this.duel(dt); if (!this.hand) return; const g = this.g, R = g.race; this.rocks.count = 0; this.rocks.visible = false; this.uT.value = g.t; this.jabT -= dt; g.impact?.step(dt);
+    this.balance(dt); if (!(this.g.race.ev && this.g.race.ev.id === 'duo')) (this.teach ||= new Teach(this.g, this.g.race)).step(); this.duel(dt); if (!this.hand) return; const g = this.g, R = g.race; this.rocks.count = 0; this.rocks.visible = false; this.uT.value = g.t; this.jabT -= dt; g.impact?.step(dt);
     if (this.ink && this.held().length) this.ink.getContext('2d').clearRect(0, 0, this.ink.width, this.ink.height);
     for (const slot of this.held()) { this.use(slot); const a = this.on;
     if (a) {
@@ -350,7 +369,7 @@ export class Bend {
         if (this.el === 'bolt' && R0() < dt * 14) { const P0 = palm.clone().add(me.pos), P1 = this.hand.P[(R0() * 20) | 0].clone().add(me.pos); R.el.bolt(() => P0, () => P1, 0.1, 0.45 + 0.2 * a.lv); }
         for (let i = 0; i < dt * 26 * a.lv; i++) { const q = this.hand.P[(R0() * N) | 0]; g.scn.spray(me.pos.x + q.x + R1() * 0.6, me.pos.y + q.y + R1() * 0.6, me.pos.z + q.z + R1() * 0.6, me.V + R1() * 3, R1() * 3, CZ + R1() * 3, 0.06 + R0() * 0.1, 0.5, this.S.spray, 0.8, 7, 0); }
         const list = this.list(); this.tag.innerHTML = `${list.map((f) => this.S.names[f] || FORMS[f]).join(' → ')} · ${'I'.repeat(a.lv)}<br><small style="opacity:.75">отпусти — полетит по линии</small>`;
-        g.tk9 = Math.min(g.tk9 ?? 1, 0.72); this.draw(a, list);
+        this.draw(a, list);
         const q = this.fl; if (q) { const L = a.stroke[a.stroke.length - 1], d = this.last9 ? Math.hypot(L.x - this.last9.x, L.y - this.last9.y) / dt : 0; this.last9 = L; q.v += (Math.min(1, d * 0.7) - q.v) * Math.min(1, dt * 9); const T = g.audio.ctx.currentTime; q.F.Q.value = this.S.q; q.F.frequency.setTargetAtTime(this.S.f + 260 * a.lv + 1500 * q.v, T, 0.05); q.G.gain.setTargetAtTime(0.06 + 0.07 * a.k + 0.22 * q.v, T, 0.05); }
       }
     }
