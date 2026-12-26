@@ -157,6 +157,7 @@ export class Bend {
     R.emit('form', { list, pair });
     if (pair) this.fx.push({ t: 0, f: ((has) => (has('shield') ? 'dome' : has('wall') ? 'dragon' : has('mass') ? 'part' : 'tsunami'))((k) => list.includes(k) || !!this.prev9?.includes(k)), lv: 3, pw: pw * 1.35, dir, tg: { ...tg }, way, from, step: null }); this.prev9 = list;
     if (pair) { if (g.net?.phase === 'race') g.net.send({ t: 'ult', k: this.fx[this.fx.length - 1].f }); this.fx = this.fx.filter((q9) => !q9.pre9 || q9.step); }
+    if (!pair && !both && g.net?.phase === 'race') g.net.send({ t: 'cast', l: list, lv });
     const wait = both && this.two9 ? 0.45 : 0;
     if (!pair) list.forEach((f, i) => this.fx.push({ t: -i * 0.42 - wait, pre9: wait > 0, f, lv, pw, dir, tg: { ...tg }, way, from, step: null }));
     this.stat.cast++; g.kit.act('throwP', 0.45); g.rig.hit(-3 - lv * 2); if (lv === 3) { g.shake = Math.max(g.shake, 0.7); }
@@ -332,7 +333,7 @@ export class Bend {
     t.q.follow(head, dt); t.q.u.uA.value = 1; this.show(t.q, me.pos, 1.5, g.t); this.th.head = head; if (R0() < dt * 120) { const H9 = head.clone().add(me.pos); g.scn.spray(H9.x, H9.y, H9.z, me.V + R1() * 8, R1() * 8, CZ + R1() * 8, 0.2 + R0() * 0.3, 0.6, this.S.spray, 0.85, 8, 0); }
     if (k < 1) return;
     const G = this.guard, blocked = (G && G.till > g.t && G.dir === t.dir) || g.r.inv > 0 || me.fx.inv > 0; t.q.busy = false; t.q.m.visible = false; this.th = null; this.thWait = 4 + R0() * 3; this.burst(me.pos.clone(), 50, 6);
-    if (t.net) { g.net.send({ t: 'res', ok: blocked ? 1 : 0 }); if (!blocked) g.net.mark(1); } if (blocked) { this.stat.block = (this.stat.block || 0) + 1; g.score += 250 * g.mult; g.ui.toast('Отбил!'); g.audio.ring(); R.cast.want('guard'); }
+    g.net?.flash(!!blocked); if (t.net) { g.net.send({ t: 'res', ok: blocked ? 1 : 0 }); if (!blocked) g.net.mark(1); } if (blocked) { this.stat.block = (this.stat.block || 0) + 1; g.score += 250 * g.mult; g.ui.toast('Отбил!'); g.audio.ring(); R.cast.want('guard'); }
     else { this.stat.took = (this.stat.took || 0) + 1; g.r.inv = 1.2; me.fx.inv = 1.2; g.r.V *= 0.68; g.r.wob = 1; g.mult = Math.max(1, g.mult - 1); g.shake = 0.8; this.bal = Math.min(this.bal, 0.3); g.ui.toast('Пропустил удар'); g.audio.thud(); R.cast.want('hurt', { он: t.f.d.name }); }
   }
   chain(from, n, got, k) { const R = this.g.race; let a = from; for (let i = 0; i < n; i++) { let b = null, d = 34; for (const f of R.foes) if (!got.has(f) && !f.out && !f.done) { const l = f.pos.distanceTo(a.pos); if (l < d) { d = l; b = f; } } if (!b) break; got.add(b); const P = a.pos.clone(), Q = b.pos; R.el.bolt(() => P, () => Q, 0.45, 1.2); this.strike(b, k, 0.8, { sky: true }); a = b; } }
