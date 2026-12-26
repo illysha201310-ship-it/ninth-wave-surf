@@ -130,6 +130,8 @@ export class Bend {
     const A = this.g.audio, c = A.ctx; if (!c || !A.nb) return; if (!on) { const q = this.fl; if (q) { this.fl = null; q.G.gain.setTargetAtTime(0, c.currentTime, 0.08); q.s.stop(c.currentTime + 0.4); } return; }
     const s = c.createBufferSource(), F = c.createBiquadFilter(), G = c.createGain(); s.buffer = A.nb; s.loop = true; F.type = 'bandpass'; F.Q.value = 1.1; F.frequency.value = 380; G.gain.value = 0; s.connect(F).connect(G).connect(A.b_fx || A.out); s.start(); this.fl = { s, F, G, v: 0 };
   }
+  mark9(a, x) { const g = this.g, f = this.pickSide(Math.sign(a.cur.x - a.o.x) || 1); if (!f) return; const P = f.pos.clone(); P.y += 1; P.project(g.cam); const px = clamp((P.x + 1) / 2 * innerWidth, 30, innerWidth - 30), py = clamp((1 - P.y) / 2 * innerHeight, 50, innerHeight - 30), r = 30 + 5 * Math.sin(g.t * 9);
+    x.save(); x.strokeStyle = '#ff4a5e'; x.lineWidth = 4; x.shadowColor = '#000'; x.shadowBlur = 8; x.beginPath(); x.arc(px, py, r, 0, 6.283); x.stroke(); x.fillStyle = '#fff'; x.font = '800 15px system-ui'; x.textAlign = 'center'; x.fillText('ЦЕЛЬ: ' + f.name, px, py - r - 8); x.restore(); }
   draw(a, list) {
     const cv = this.ink, g = this.g; if (cv.width !== innerWidth || cv.height !== innerHeight) { cv.width = innerWidth; cv.height = innerHeight; } const x = cv.getContext('2d'), T = this.trail; x.lineCap = x.lineJoin = 'round';
     { const g = this.g, me = g.race.me, r = this.reach(a.lv), Q = this.v9; x.setLineDash([6, 10]); x.strokeStyle = 'rgba(235,252,255,.92)'; x.lineWidth = 3.5; x.shadowColor = 'rgba(0,40,70,.9)'; x.shadowBlur = 6; x.beginPath(); let on = false; for (let i = 0; i <= 64; i++) { const an = i / 64 * 6.283; Q.set(me.pos.x + Math.cos(an) * r, me.pos.y + 0.3, me.pos.z + Math.sin(an) * r).project(g.cam); if (Q.z > 1) { on = false; continue; } const px = (Q.x + 1) / 2 * innerWidth, py = (1 - Q.y) / 2 * innerHeight; if (on) x.lineTo(px, py); else x.moveTo(px, py); on = true; } x.stroke(); x.setLineDash([]); x.shadowBlur = 0; }
@@ -137,6 +139,7 @@ export class Bend {
     for (const [w9, al] of [[9 + 3 * a.lv, 0.22], [2.5 + a.lv, 0.95]]) { x.strokeStyle = `rgba(${col},${al})`; x.lineWidth = w9; x.beginPath(); x.moveTo(...T[0]); for (let i = 1; i < n; i++) x.lineTo(...T[i]); x.stroke(); }
     if (n > 3) { const e = T[n - 1], s = T[n - 4], an = Math.atan2(e[1] - s[1], e[0] - s[0]), h = 16 + 3 * a.lv; x.fillStyle = `rgba(${col},.95)`; x.beginPath(); x.moveTo(e[0] + Math.cos(an) * h, e[1] + Math.sin(an) * h); x.lineTo(e[0] + Math.cos(an + 2.5) * h, e[1] + Math.sin(an + 2.5) * h); x.lineTo(e[0] + Math.cos(an - 2.5) * h, e[1] + Math.sin(an - 2.5) * h); x.fill(); }
     else { x.strokeStyle = `rgba(${col},.95)`; x.lineWidth = 2.5; x.beginPath(); x.arc(T[0][0], T[0][1], 12 + 5 * a.lv, 0, 6.283); x.stroke(); }
+    if (list[0] === 'side') this.mark9(a, x);
   }
   take() { return this.pool.find((s) => !s.busy && s !== this.hand) || null; }
   // ЛКМ во время формирования
@@ -150,10 +153,10 @@ export class Bend {
     const k9 = Math.min(innerWidth, innerHeight);
     const dir = list[0] === 'side' ? Math.sign(T1[0] - T0[0]) || 1 : Math.sign((T0[0] + T1[0]) / 2 / k9 - h.x) || 1;
     if (pair) { g.ui.toast('ДВЕ РУКИ!'); R.emit('two', { who: me }); } else if (lv === 3) R.emit('big', { who: me });
-    if (pair) (g.impact ||= new Impact(g)).hit(pair ? '#ff2bd6' : ['#19f6ff', '#19f6ff', '#ffd400'][lv - 1], pair ? 2 : lv - 1);
+    if (pair || lv >= 2) (g.impact ||= new Impact(g)).hit(pair ? '#ff2bd6' : ['#19f6ff', '#19f6ff', '#ffd400'][lv - 1], pair ? 2 : lv - 1);
     R.emit('form', { list, pair });
     if (pair) this.fx.push({ t: 0, f: ((has) => (has('shield') ? 'dome' : has('wall') ? 'dragon' : has('mass') ? 'part' : 'tsunami'))((k) => list.includes(k) || !!this.prev9?.includes(k)), lv: 3, pw: pw * 1.35, dir, tg: { ...tg }, way, from, step: null }); this.prev9 = list;
-    if (pair) this.fx = this.fx.filter((q9) => !q9.pre9 || q9.step);
+    if (pair) { if (g.net?.phase === 'race') g.net.send({ t: 'ult', k: this.fx[this.fx.length - 1].f }); this.fx = this.fx.filter((q9) => !q9.pre9 || q9.step); }
     const wait = both && this.two9 ? 0.45 : 0;
     if (!pair) list.forEach((f, i) => this.fx.push({ t: -i * 0.42 - wait, pre9: wait > 0, f, lv, pw, dir, tg: { ...tg }, way, from, step: null }));
     this.stat.cast++; g.kit.act('throwP', 0.45); g.rig.hit(-3 - lv * 2); if (lv === 3) { g.shake = Math.max(g.shake, 0.7); }
@@ -236,7 +239,7 @@ export class Bend {
     const hard = Math.min(1, Math.abs(r.thv || 0) / 2.8), aim = clamp(1 - hard * 0.45 - (r.wob || 0) * 0.7 - (r.state === 'air' ? 0.25 : 0), 0, 1);
     this.bal += (aim - this.bal) * Math.min(1, dt * (aim < this.bal ? 2.6 : 0.9));
     this.fill.style.width = (this.bal * 100).toFixed(0) + '%'; this.fill.style.background = this.bal > 0.6 ? '#5ee0c0' : this.bal > 0.35 ? '#ffd166' : '#ff6b5a';
-    if (this.on && this.bal < 0.22) { this.cancel(); g.ui.toast('Вода расплескалась: выровняйся'); g.audio.splash(1); this.burst(R.me.pos.clone(), 40, 4); }
+    
   }
   reach(lv) { return REACH[lv - 1] * (0.75 + 0.25 * this.bal); }
   whip(me, P, speed, lv, dt) {
@@ -265,10 +268,11 @@ export class Bend {
   }
   // на какой стороне экрана кто: -1 слева, 1 справа
   sideOf(P) { const g = this.g, A = this.v9.copy(g.race.me.pos).project(g.cam).x, B = V3().copy(P).project(g.cam); return B.z > 1 ? 0 : Math.sign(B.x - A) || 1; }
+  // в кого полетит волна: ближайший с той стороны, куда ведёшь, а если там пусто, просто ближайший
+  pickSide(dir) { const R = this.g.race; let a = null, b = null, da = 130, db = 130; for (const f of R.foes) { if (f.out || f.done) continue; const d = f.pos.distanceTo(R.me.pos); if (d < db) { db = d; b = f; } if (d < da && this.sideOf(f.pos) === dir) { da = d; a = f; } } return a || b; }
   side(e) {
-    const g = this.g, R = g.race, me = R.me; let foe = null, bd = 55 + e.lv * 12;
-    for (const f of R.foes) { if (f.out || f.done || this.sideOf(f.pos) !== e.dir) continue; const d = f.pos.distanceTo(me.pos); if (d < bd) { bd = d; foe = f; } }
-    if (!foe) g.ui.toast(e.dir < 0 ? 'Слева никого' : 'Справа никого'); else if (foe.d.net) g.net.send({ t: 'atk' });
+    const g = this.g, R = g.race, me = R.me; const foe = this.pickSide(e.dir);
+    if (!foe) g.ui.toast('Рядом никого'); else if (foe.d.net) g.net.send({ t: 'atk' });
     const lv = e.lv, W = this.walls.find((q) => !q.busy) || this.walls[0], q = W.m.geometry.attributes.position, cr = V3().setFromMatrixColumn(g.cam.matrixWorld, 0), zs = Math.sign(cr.z * e.dir) || e.dir;
     const free = V3(10, 0, zs * (20 + lv * 7)), D = V3(), C = V3(), d = V3(), s9 = V3(), T = clamp((foe ? foe.pos.distanceTo(me.pos) : free.length()) / 45, 0.4, 0.95); let hit = false; W.busy = true;
     g.audio.noise(160, 900, T + 0.4, 0.6, 'lowpass'); this.burst(me.pos.clone(), 40 + lv * 30, 5 + lv);
@@ -328,7 +332,7 @@ export class Bend {
     t.q.follow(head, dt); t.q.u.uA.value = 1; this.show(t.q, me.pos, 1.5, g.t); this.th.head = head; if (R0() < dt * 120) { const H9 = head.clone().add(me.pos); g.scn.spray(H9.x, H9.y, H9.z, me.V + R1() * 8, R1() * 8, CZ + R1() * 8, 0.2 + R0() * 0.3, 0.6, this.S.spray, 0.85, 8, 0); }
     if (k < 1) return;
     const G = this.guard, blocked = (G && G.till > g.t && G.dir === t.dir) || g.r.inv > 0 || me.fx.inv > 0; t.q.busy = false; t.q.m.visible = false; this.th = null; this.thWait = 4 + R0() * 3; this.burst(me.pos.clone(), 50, 6);
-    if (t.net) g.net.send({ t: 'res', ok: blocked ? 1 : 0 }); if (blocked) { this.stat.block = (this.stat.block || 0) + 1; g.score += 250 * g.mult; g.ui.toast('Отбил!'); g.audio.ring(); R.cast.want('guard'); }
+    if (t.net) { g.net.send({ t: 'res', ok: blocked ? 1 : 0 }); if (!blocked) g.net.mark(1); } if (blocked) { this.stat.block = (this.stat.block || 0) + 1; g.score += 250 * g.mult; g.ui.toast('Отбил!'); g.audio.ring(); R.cast.want('guard'); }
     else { this.stat.took = (this.stat.took || 0) + 1; g.r.inv = 1.2; me.fx.inv = 1.2; g.r.V *= 0.68; g.r.wob = 1; g.mult = Math.max(1, g.mult - 1); g.shake = 0.8; this.bal = Math.min(this.bal, 0.3); g.ui.toast('Пропустил удар'); g.audio.thud(); R.cast.want('hurt', { он: t.f.d.name }); }
   }
   chain(from, n, got, k) { const R = this.g.race; let a = from; for (let i = 0; i < n; i++) { let b = null, d = 34; for (const f of R.foes) if (!got.has(f) && !f.out && !f.done) { const l = f.pos.distanceTo(a.pos); if (l < d) { d = l; b = f; } } if (!b) break; got.add(b); const P = a.pos.clone(), Q = b.pos; R.el.bolt(() => P, () => Q, 0.45, 1.2); this.strike(b, k, 0.8, { sky: true }); a = b; } }

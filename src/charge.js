@@ -34,7 +34,7 @@ export class Charge {
   end(q) { const c = q.ch; if (!c) return; this.race.epic.let(q, false); if (c.sw) c.sw.T = Math.min(c.sw.T, c.sw.t + 1.4); q.ch = null; }
   // срыв: сила теряется, вода отдаёт её хозяину в лицо
   break(q, by) {
-    const c = q.ch, R = this.race, g = this.g; if (!c || c.t < 0.12) return; const k = c.k; this.end(q); if (q.me) g.aim.stop(true); if (q.pow) { q.pow.spend(Math.min(q.pow.e * 100, q.pow.cost(c.i) * (c.ult ? 45 : 60))); q.pow.cd[c.i] = q.pow.cd0[c.i] = Math.max(q.pow.cd[c.i], 3); } else q.ult = 0.4;
+    const c = q.ch, R = this.race, g = this.g; if (!c || c.t < 0.12 || (q.me && c.bend)) return; const k = c.k; this.end(q); if (q.me) g.aim.stop(true); if (q.pow) { q.pow.spend(Math.min(q.pow.e * 100, q.pow.cost(c.i) * (c.ult ? 45 : 60))); q.pow.cd[c.i] = q.pow.cd0[c.i] = Math.max(q.pow.cd[c.i], 3); } else q.ult = 0.4;
     this.burst(q.pos, c.el, 0.5 + k); q.fx.spin = Math.max(q.fx.spin, 0.5 + 0.5 * k); q.fx.sT = Math.max(q.fx.sT, 0.8 + k); q.fx.sK = Math.max(q.fx.sK, 0.2); this.say(q, (a) => { a.tone(520, 0.5, 0.35, 'sawtooth', 0, 60); a.noise(3000, 200, 0.6, 0.7, 'lowpass'); }); R.emit('break', { who: q, by });
     if (by && by.me && !q.me) { this.stat.broke++; g.trick('Сорвал заряд', 520, { note: c.ult ? 'главная сила' : 'стихия' }); if (by.pow) by.pow.e += 0.16; g.audio.cheer(); } else if (q.me) { this.stat.lost++; g.ui.toast(by && by.name ? `${by.name}: заряд сорван` : 'Заряд сорван'); } if (by && !by.me && by.pow) by.pow.e += 0.1;
   }

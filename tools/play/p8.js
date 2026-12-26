@@ -13,7 +13,7 @@ for (let n = 0; n < 6; n++) {
   const foe = R.foes.filter((f) => !f.out && !f.air).sort((a, b) => a.pos.distanceTo(R.me.pos) - b.pos.distanceTo(R.me.pos))[0]; if (!foe) break;
   const dir = B.sideOf(foe.pos) || 1, cx = innerWidth * 0.5, cy = innerHeight * 0.4, h0 = B.stat.hit;
   B.begin(cx, cy, dir < 0 ? 0 : 2); for (let i = 1; i <= 8; i++) { B.move(cx + dir * i * 45, cy); await sim(0.05); }
-  L.push('жест: ' + B.list().join()); B.release(dir < 0 ? 0 : 2); tries++;
+  if (n === 5) { await sim(0.05); __save('ink|' + B.ink.toDataURL('image/png').split(',')[1]); } L.push('жест: ' + B.list().join()); B.release(dir < 0 ? 0 : 2); tries++;
   for (let i = 0; i < 12; i++) { await sim(0.1); if (n === 0 && i === 3) { await shot('side'); } if (B.stat.hit > h0) break; }
   if (B.stat.hit > h0) { hits++; L.push('сбит, соперник в воздухе: ' + !!foe.air + ', дистанция ' + foe.pos.distanceTo(R.me.pos).toFixed(0) + ' м'); await sim(0.25); if (hits === 1) await shot('hit'); }
   await sim(3);

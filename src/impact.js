@@ -3,7 +3,7 @@
 export class Impact {
   constructor(g) { this.g = g; this.t = 0; this.cd = 0; this.n = 0; this.cv = null; }
   hit(color = '#19f6ff', power = 1, at = null) {
-    if (this.g.calm || (this.cd > 0 && !(power >= 2 && this.cd < 1.15))) return false; this.cd = 1.4; this.t = this.T = 0.1 + 0.04 * power; this.n++; this.color = color; this.at = at;
+    if (this.g.calm || (this.cd > 0 && !(power >= 2 && this.cd < 1.15))) return false; this.cd = 1.4; this.t = this.T = 0.16 + 0.07 * power; this.n++; this.color = color; this.at = at;
     if (!this.cv) { const c = (this.cv = document.createElement('canvas')); c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:4'; document.body.appendChild(c); }
     this.seed = Math.random() * 1000; return true;
   }
