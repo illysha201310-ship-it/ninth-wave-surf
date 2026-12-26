@@ -11,7 +11,7 @@ lines = {(w, t) for w, t in re.findall(r"\[([TK]), '((?:[^'\\]|\\.)*)'\]", src) 
 out = os.path.join(root, 'dist/voice'); os.makedirs(out, exist_ok=True)
 async def one(sem, who, text):
     f = os.path.join(out, h(text) + '.mp3')
-    if os.path.exists(f): return
+    if os.path.exists(f) and os.path.getsize(f) > 1000: return
     loud = '!' in text
     say = text.replace('НЕЕЕТ', 'Не-е-ет').lower().capitalize()
     if who == 'T': v, r, p, vol = 'ru-RU-DmitryNeural', '+28%' if loud else '+14%', '+38Hz' if loud else '+22Hz', '+30%' if loud else '+10%'
@@ -19,7 +19,7 @@ async def one(sem, who, text):
     async with sem:
         for k in range(5):
             try:
-                await edge_tts.Communicate(say, v, rate=r, pitch=p, volume=vol).save(f); return
+                await edge_tts.Communicate(say, v, rate=r, pitch=p, volume=vol).save(f + '.part'); os.replace(f + '.part', f); return
             except Exception as e:
                 if k == 4: print('не записалась:', text, e)
                 await asyncio.sleep(3 + 3 * k)
