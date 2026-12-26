@@ -326,15 +326,15 @@ export class Bend {
     if (!t) {
       if (R.ev && R.ev.id === 'duo') return; if ((this.thWait = (this.thWait ?? 5) - dt) > 0 || g.r.state !== 'water') return;
       const L = R.foes.filter((f) => !f.out && !f.done && f.pos.distanceTo(me.pos) < 70); if (!L.length) return;
-      this.init(); this.dress('water'); const f = L[R0() * L.length | 0], q = this.take(); if (!q) return; q.busy = true; q.reset(V3()); const dir = this.sideOf(f.pos) || (R0() < 0.5 ? -1 : 1);
+      this.init(); this.dress('water'); const V9 = R.riv.duel, f = V9 && L.includes(V9.f) ? V9.f : L[R0() * L.length | 0], q = this.take(); if (!q) return; q.busy = true; q.reset(V3()); const dir = this.sideOf(f.pos) || (R0() < 0.5 ? -1 : 1);
       this.th = { f, q, dir, t: 0, from: f.pos.clone().sub(me.pos) }; g.ui.toast(`${f.d.name} бьёт ${dir < 0 ? 'слева' : 'справа'}: ставь стенку!`); R.emit('duel', { name: f.d.name }); g.audio.noise(500, 2400, 1.5, 0.3, 'bandpass'); return;
     }
     t.t += dt; const k = Math.min(1, t.t / 1.8), head = V3().copy(t.from).multiplyScalar(1 - k * k); head.y += 1.2 + Math.sin(Math.PI * k) * 5;
     t.q.follow(head, dt); t.q.u.uA.value = 1; this.show(t.q, me.pos, 1.5, g.t); this.th.head = head; if (R0() < dt * 120) { const H9 = head.clone().add(me.pos); g.scn.spray(H9.x, H9.y, H9.z, me.V + R1() * 8, R1() * 8, CZ + R1() * 8, 0.2 + R0() * 0.3, 0.6, this.S.spray, 0.85, 8, 0); }
     if (k < 1) return;
-    const G = this.guard, blocked = (G && G.till > g.t && G.dir === t.dir) || g.r.inv > 0 || me.fx.inv > 0; t.q.busy = false; t.q.m.visible = false; this.th = null; this.thWait = 4 + R0() * 3; this.burst(me.pos.clone(), 50, 6);
+    const G = this.guard, blocked = (G && G.till > g.t && G.dir === t.dir) || g.r.inv > 0 || me.fx.inv > 0; t.q.busy = false; t.q.m.visible = false; this.th = null; this.thWait = R.riv.duel || (R.riv.heart && R.riv.heart.who === me) ? 2.6 + R0() * 1.6 : 4 + R0() * 3; this.burst(me.pos.clone(), 50, 6);
     g.net?.flash(!!blocked); if (t.net) { g.net.send({ t: 'res', ok: blocked ? 1 : 0 }); if (!blocked) g.net.mark(1); } if (blocked) { this.stat.block = (this.stat.block || 0) + 1; g.score += 250 * g.mult; g.ui.toast('Отбил!'); g.audio.ring(); R.cast.want('guard'); }
-    else { this.stat.took = (this.stat.took || 0) + 1; g.r.inv = 1.2; me.fx.inv = 1.2; g.r.V *= 0.68; g.r.wob = 1; g.mult = Math.max(1, g.mult - 1); g.shake = 0.8; this.bal = Math.min(this.bal, 0.3); g.ui.toast('Пропустил удар'); g.audio.thud(); R.cast.want('hurt', { он: t.f.d.name }); }
+    else { this.stat.took = (this.stat.took || 0) + 1; R.emit('struck', { who: me, by: t.f }); g.r.inv = 1.2; me.fx.inv = 1.2; g.r.V *= 0.68; g.r.wob = 1; g.mult = Math.max(1, g.mult - 1); g.shake = 0.8; this.bal = Math.min(this.bal, 0.3); g.ui.toast('Пропустил удар'); g.audio.thud(); R.cast.want('hurt', { он: t.f.d.name }); }
   }
   chain(from, n, got, k) { const R = this.g.race; let a = from; for (let i = 0; i < n; i++) { let b = null, d = 34; for (const f of R.foes) if (!got.has(f) && !f.out && !f.done) { const l = f.pos.distanceTo(a.pos); if (l < d) { d = l; b = f; } } if (!b) break; got.add(b); const P = a.pos.clone(), Q = b.pos; R.el.bolt(() => P, () => Q, 0.45, 1.2); this.strike(b, k, 0.8, { sky: true }); a = b; } }
 
@@ -345,7 +345,7 @@ export class Bend {
     for (const q of R.foes) if (!q.out && !q.done && q.pos.distanceTo(me.pos) < 6) this.strike(q, 0.1, 0.5, {});
     return true;
   }
-  strike(q, k, T, o) { const R = this.g.race; if (q.d.net) { if (q.out || q.done) return false; this.g.net.send({ t: 'hit', k }); this.burst(q.pos.clone(), 90, 8); this.stat.hit++; return true; } if (q.out || q.done || (!o.force && R.chg.guard(q, R.me))) return false; if (q.ch) R.chg.break(q, R.me); R.rx.hit(q, k * this.S.hit, T, R.me.ix, o); this.stat.hit++; this.knock(q, k); (this.g.impact ||= new Impact(this.g)).hit('#ff2b3d', 1);
+  strike(q, k, T, o) { const R = this.g.race; if (q.d.net) { if (q.out || q.done) return false; this.g.net.send({ t: 'hit', k }); this.burst(q.pos.clone(), 90, 8); this.stat.hit++; return true; } if (q.out || q.done || (!o.force && R.chg.guard(q, R.me))) return false; if (q.ch) R.chg.break(q, R.me); R.rx.hit(q, k * this.S.hit, T, R.me.ix, o); this.stat.hit++; if (R.t - (q.st9 ?? -9) > 0.8) { q.st9 = R.t; R.emit('struck', { who: q, by: R.me }); } this.knock(q, k); (this.g.impact ||= new Impact(this.g)).hit('#ff2b3d', 1);
     if (this.el === 'bolt') { const P0 = R.me.pos.clone(); P0.y += 1.4; R.el.bolt(() => P0, () => q.pos, 0.28, 1.3); } return true; }
   knock(q, k) { const g = this.g; if (!q.air) q.lift(0.9 + k * 2.5, 3 + k * 22, true); q.r.V *= 1 - Math.min(0.4, k * 1.3); q.splash(120); this.burst(q.pos.clone(), 110, 9); g.score += Math.round(2000 * k) * g.mult; g.ui.toast(`СБИТ: ${q.name}!`); g.shake = Math.max(g.shake, 0.5); g.audio.thud(); g.audio.splash(1); }
   // след стихии на воде: огонь греет, молния заряжает, земля оставляет камень

@@ -4,7 +4,7 @@
 // поэтому переход ничего не двигает: ни рывка, ни подтягивания. Купол круглый, через гребень доска просто переезжает.
 import * as THREE from '../vendor/three.module.js';
 import { VF, VL, frame, newFrame, faceAt, backAt, inBand, bend, amb, point } from './wave.js';
-import { vOf, fOf, adv, notch } from './ride.js';
+import { vOf, fOf, adv, notch, big, fwd } from './ride.js';
 import { hAt, runway, CZ } from './arena.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), damp = (a, b, l, dt) => a + (b - a) * (1 - Math.exp(-l * dt)), PI = Math.PI, TAU = PI * 2, NRM = new THREE.Vector3(), OLD = new THREE.Vector3();
@@ -22,7 +22,7 @@ export const E0 = 0.004, onBack = (v) => v > VL + 0.003, onFlat = (v) => v < VF 
 export function backCore(r, w, F, steer, dt, o) {
   const tr = 2.6 * o.B.tu * o.m.t; let tg = 0; if (Math.abs(steer) > 0.05) r.thv = damp(r.thv, steer * tr * (o.full ? notch(r.th, steer) : 1), 11, dt); else if (o.full) r.thv = damp(r.thv, 0, 8, dt); /* отпустил руль: доска держит курс */ else { tg = r.th > 0.05 ? 0.42 : r.th < -0.05 ? -0.5 : 0; r.thv = damp(r.thv, clamp((tg - r.th) * 2.6, -tr, tr), 7, dt); }
   if (o.full) { r.th += r.thv * dt; if (r.th > PI) r.th -= TAU; else if (r.th < -PI) r.th += TAU; } else r.th = clamp(r.th + r.thv * dt, -1.25, 1.2); r.edge = damp(r.edge, clamp(r.thv / 2.6, -1, 1) * 0.8, 9, dt); const sn = Math.sin(r.th), cs = Math.cos(r.th), Vt = o.base * 0.9 * o.m.v * (o.up ? 1.12 : 1) * (o.down ? (o.full ? 0.3 : 0.7) : 1);
-  r.V += (Vt - r.V) * 0.5 * dt; const gs = -10 * F.V.y * sn * dt; r.V += gs * (gs < 0 ? 0.5 : 0.95); r.V = clamp(r.V, o.base * (o.full ? 0.25 : 0.55), o.base * 2.1); r.x += r.V * cs * dt * F.X.x; adv(r, r.V * sn * dt, F, w);
+  r.V += (Vt - r.V) * 0.5 * dt; const gs = -10 * F.V.y * sn * dt; r.V += gs * (gs < 0 ? 0.5 : 0.95); r.V = clamp(r.V, o.base * (o.full ? 0.25 : 0.55), o.base * 2.1); r.kz = damp(r.kz || 1, big(w, F.c), 3, dt); r.x += r.V * cs * dt * F.X.x * fwd(r.kz); adv(r, r.V * sn * dt * r.kz, F, w);
 }
 
 export class Nav {
