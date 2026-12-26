@@ -155,7 +155,8 @@ export class Bend {
   }
   // полёт по нарисованному пути
   path(e) {
-    const g = this.g, R = g.race, me = R.me, { lv, pw } = e, el = this.el, W = e.way, F = this.F, R9 = (1.9 + lv * 0.7) * (el === 'bolt' ? 1.15 : 1);
+    const g = this.g, R = g.race, me = R.me, { lv, pw } = e, el = this.el, W = e.way, F = this.F, wet = el === 'bolt' && R.wx.rain > 0.25, R9 = (1.9 + lv * 0.7) * (el === 'bolt' ? wet ? 1.5 : 1.15 : 1);
+    if (wet && !this.saidWet) { this.saidWet = true; g.ui.toast('Дождь: молния бьёт шире'); }
     const q = this.take(); if (q) { q.busy = true; q.P.forEach((p, i) => p.copy(e.from[i])); }
     const O = me.pos.clone(); O.y += 1.3; const pts = [O], lead = V3(), got = new Set(), at = V3();
     const put = () => { pts.length = 1; for (const o of W) { const P = o.foe && !o.foe.out ? o.foe.pos.clone() : frame(o.w, o.x + lead.x, o.v, F).P.clone(); P.y += 1.1; pts.push(P); } };
@@ -173,6 +174,7 @@ export class Bend {
       if (bolt && !e.swept) { e.swept = true; for (let i = 0; i <= 14; i++) this.sweep(cr(i / 14).clone(), R9); } else if (!bolt && e.t <= T) this.sweep(head, R9);
       if (q) { if (bolt) { for (let i = 0; i < N; i++) { const s = k * (1 - i / N * 0.9); q.P[i].copy(cr(s)); } } else q.follow(head, dt); this.show(q, V3(), (0.24 + 0.2 * lv) * Math.min(1.25, pw), g.t); q.u.uA.value = 1 - clamp((e.t - T) / 0.25, 0, 1); }
       for (let i = 0; i < dt * (60 + 40 * lv); i++) g.scn.spray(head.x + R1() * 0.5, head.y + R1() * 0.5, head.z + R1() * 0.5, me.V * 0.6 + R1() * 4, R1() * 4, CZ + R1() * 4, 0.08 + R0() * 0.2, 0.6, this.S.spray, 0.85, 8, 0.1);
+      if (bolt && !e.laid) { e.laid = true; for (let i = 1; i <= 8; i++) this.trailOn(W, i / 8, lead.x, lv); } else if (!bolt && e.t <= T) this.trailOn(W, k, lead.x, lv);
       for (const f of R.foes) { if (got.has(f) || f.out || f.done) continue; let near = f.pos.distanceTo(head) < R9 + 0.6; if (bolt) for (let i = 1; i < pts.length && !near; i++) near = segD(f.pos, pts[i - 1], pts[i]) < R9; const marked = W.some((o) => o.foe === f); if (marked && k >= (bolt ? 0.2 : 1)) near = true; if (near && (marked || !f.air)) { got.add(f); if (this.strike(f, k9, 0.7 + 0.4 * lv, { sky: true, spin: lv > 2 })) { this.burst(f.pos.clone(), 40 + 20 * lv, 5 + lv); if (bolt) this.chain(f, lv - 1, got, k9 * 0.7); } } }
       if (k >= 1 && !hitEnd) { hitEnd = true; const L = W[W.length - 1], E9 = head.clone(); this.burst(E9, 30 + lv * 30, 4 + lv * 2); this.mark(L.w, L.x + lead.x, L.v, R9 + lv, lv, el === 'earth' && lv > 1); R.el.ring(L.w, L.x + lead.x, L.v, R9 + 3, 0.6, 1); if (bolt && lv > 1) R.el.strike(me, L.w, L.x + lead.x, L.v, 0.05, 0.1 + 0.05 * lv, { R: R9 + lv }); }
       if (e.t > T + 0.25) { done(); return true; } return false;
@@ -181,6 +183,13 @@ export class Bend {
   sweep(P, rad) {
     const g = this.g; for (const it of g.items) { if (it.dead || it.pulled || it.mesh.position.distanceTo(P) > rad + 2) continue; if (it.type === 'star' || it.type === 'orb') it.pulled = true; else if (it.type === 'rock') { it.dead = true; it.mesh.visible = false; this.burst(it.mesh.position.clone(), 30, 6); g.ui.toast('Камень разбит'); } }
     g.race.surge?.hit(P, rad);
+  }
+  // след по всему пути: вода оставляет течение (по своему катишься быстрее), огонь жар, молния ток.
+  // Дальше работают реакции игры: жар на льду даёт пар, ток в воде бьёт соперников.
+  trailOn(W, k, lx, lv) {
+    const R = this.g.race, n = W.length, s = Math.min(n - 1, k * n - 1); if (s < 0) return; const i = s | 0, u = s - i, a = W[i], c = W[Math.min(n - 1, i + 1)], x = a.x + (c.x - a.x) * u + lx, v = a.v + (c.v - a.v) * u, w = a.w;
+    const [ch, val] = { water: ['U', 0.85], fire: ['T', 0.9], bolt: ['Q', 0.9], earth: [null, 0] }[this.el]; if (ch) R.field.paint(w, x, v, 7 + 2 * lv, 0.13, ch, val, R.me.ix);
+    if (this.el === 'water' && R.field.at(w, x, v).T > 0.3) { R.field.calm(w, x, v, 14, 0.3, 'T', 0); R.field.paint(w, x, v, 14, 0.3, 'S', 0.9, R.me.ix); R.rx.meet('steam', R.me.ix, R.me.ix, this.g.r.pos); }
   }
   chain(from, n, got, k) { const R = this.g.race; let a = from; for (let i = 0; i < n; i++) { let b = null, d = 34; for (const f of R.foes) if (!got.has(f) && !f.out && !f.done) { const l = f.pos.distanceTo(a.pos); if (l < d) { d = l; b = f; } } if (!b) break; got.add(b); const P = a.pos.clone(), Q = b.pos; R.el.bolt(() => P, () => Q, 0.45, 1.2); this.strike(b, k, 0.8, { sky: true }); a = b; } }
 

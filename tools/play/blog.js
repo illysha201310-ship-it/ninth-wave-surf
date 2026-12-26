@@ -1,0 +1,5 @@
+// История доски: настоящий заезд до финиша, на экране итога должна появиться запись.
+{ const g = G9, C = D9.club, c = D9.save.career, L = []; D9.hold = true; c.on = true; c.tut = 6; c.els = ['bolt']; c.el = 'bolt'; delete c.blog; for (const k of ['e1', 'e2', 'e3', 'e4']) c.seen['l_' + k] = 1; D9.useOwn(); C.start('e3'); await new Promise((r) => setTimeout(r, 1800)); const R = g.race; go9(3);
+  for (let i = 0; i < 12000 && !document.querySelector('#club .res'); i++) { g.r.inv = 0.5; R.me.fx.inv = 1; g.step(1 / 30, { steer: 0, ...bot9() }); if (i % 60 === 0) await new Promise((r) => setTimeout(r, 30)); }
+  D9.hold = false; await new Promise((r) => setTimeout(r, 1500)); const d = document.querySelector('#club .blog'); if (d) { d.open = true; d.scrollIntoView(); } L.push(d ? d.textContent : 'нет записи', JSON.stringify(c.blog), JSON.stringify([R.me.x | 0, R.goal | 0, R.over, R.sent, !!R.me.done, R.me.out, g.r.state, (document.querySelector('#club')||{}).textContent?.slice(0, 80)]));
+  [L, errs9]; }
