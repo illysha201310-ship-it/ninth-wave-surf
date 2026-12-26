@@ -1,0 +1,1 @@
+{ const L = []; try { localStorage.setItem('taught9', '1'); L.push('прочитано ' + localStorage.getItem('taught9')); } catch (e) { L.push('ошибка ' + e.message); } L.push(String(localStorage.setItem).slice(0, 80), location.protocol); [L, errs9]; }

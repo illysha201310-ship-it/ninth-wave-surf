@@ -31,7 +31,7 @@ export const KIND = {
 
 // трасса → направления. def.lanes: { l: ['roll', ...], m: [...], r: [...] }. Седловины у соседей стоят вразбег: рядом всегда есть живая волна
 export function buildArena(def, rnd = Math.random) {
-  const HK = { l2: 1.24, l: 1.36, m: 1, r: 0.7, r2: 0.86 }, SK = { l2: 1.05, l: 1.03, m: 1, r: 0.985, r2: 0.97 }, solo = !!def.solo, len = def.len, goal = len - 60, big = !solo && !def.soft, H = def.H * (big ? 3.2 : 1), gap = 5.2 * H + 14, N = Math.ceil((len + 1500) / AS), X0 = -500, rr = rnd() * 6.28, waves = [], marks = [];
+  const HK = { l2: 1.24, l: 1.36, m: 1, r: 0.7, r2: 0.86 }, SK = { l2: 1.05, l: 1.03, m: 1, r: 0.985, r2: 0.97 }, solo = !!def.solo, len = def.len, goal = len - 60, big = !solo && !def.soft, H = def.H * (big ? 4.2 : 1), gap = 5.2 * H + 14, N = Math.ceil((len + 1500) / AS), X0 = -500, rr = rnd() * 6.28, waves = [], marks = [];
   // три этажа: высокая гряда сзади, средняя, низкая спереди
   for (const k of solo ? ['m'] : (big ? ['l', 'm', 'r'] : LANES).filter((q) => def.lanes[q])) {
     const list = def.lanes[k], n = list.length, h0 = H * HK[k], w = makeWave({ H: h0, speed: def.v * SK[k], hol: 0.96, tl: h0 * 2.3, T: 0, xp: -260, rnd: () => 0.4 }), lane = LN[k], fl = def.floor ?? 0.2, sad = def.sad ?? 92;

@@ -2,6 +2,8 @@
 // Жест не обязан быть ровным: смотрим только размах, направление и сколько раз провернули.
 import * as THREE from '../vendor/three.module.js';
 import { Impact } from './impact.js';
+import { tsunami, dome } from './mass.js';
+import { Teach } from './teach.js';
 import { frame, newFrame } from './wave.js';
 import { CZ } from './arena.js';
 import { SPELLS } from './spells.js';
@@ -144,6 +146,8 @@ export class Bend {
     const dir = list[0] === 'side' ? Math.sign(T1[0] - T0[0]) || 1 : Math.sign((T0[0] + T1[0]) / 2 / k9 - h.x) || 1;
     if (pair) { g.ui.toast('ДВЕ РУКИ!'); R.emit('two', { who: me }); } else if (lv === 3) R.emit('big', { who: me });
     if (pair || lv >= 2) (g.impact ||= new Impact(g)).hit(pair ? '#ff2bd6' : ['#19f6ff', '#19f6ff', '#ffd400'][lv - 1], pair ? 2 : lv - 1);
+    R.emit('form', { list, pair });
+    if (pair) this.fx.push({ t: 0, f: list.includes('shield') || this.prev9?.includes('shield') ? 'dome' : 'tsunami', lv: 3, pw: pw * 1.35, dir, tg: { ...tg }, way, from, step: null }); this.prev9 = list;
     list.forEach((f, i) => this.fx.push({ t: -i * 0.42, f, lv, pw: pair ? pw * 1.35 : pw, dir, tg: { ...tg }, way, from, step: null }));
     this.stat.cast++; g.kit.act('throwP', 0.45); g.rig.hit(-3 - lv * 2); if (lv === 3) { g.stop = 0.1; g.shake = Math.max(g.shake, 0.7); }
     g.ui.toast(list.map((f) => this.S.names[f]).join(' → ') + (rush + air > 0.08 ? `  ·  с разгона +${Math.round((rush + air) * 100)}%` : ''));
@@ -296,7 +300,7 @@ export class Bend {
       this.th = { f, q, dir, t: 0, from: f.pos.clone().sub(me.pos) }; g.ui.toast(`${f.d.name} бьёт ${dir < 0 ? 'слева' : 'справа'}: ставь стенку!`); R.emit('duel', { name: f.d.name }); g.audio.noise(500, 2400, 1.5, 0.3, 'bandpass'); return;
     }
     t.t += dt; const k = Math.min(1, t.t / 1.8), head = V3().copy(t.from).multiplyScalar(1 - k * k); head.y += 1.2 + Math.sin(Math.PI * k) * 5;
-    t.q.follow(head, dt); t.q.u.uA.value = 1; this.show(t.q, me.pos, 0.55, g.t); this.th.head = head;
+    t.q.follow(head, dt); t.q.u.uA.value = 1; this.show(t.q, me.pos, 1.5, g.t); this.th.head = head; if (R0() < dt * 120) { const H9 = head.clone().add(me.pos); g.scn.spray(H9.x, H9.y, H9.z, me.V + R1() * 8, R1() * 8, CZ + R1() * 8, 0.2 + R0() * 0.3, 0.6, this.S.spray, 0.85, 8, 0); }
     if (k < 1) return;
     const G = this.guard, blocked = (G && G.till > g.t && G.dir === t.dir) || g.r.inv > 0 || me.fx.inv > 0; t.q.busy = false; t.q.m.visible = false; this.th = null; this.thWait = 4 + R0() * 3; this.burst(me.pos.clone(), 50, 6);
     if (blocked) { this.stat.block = (this.stat.block || 0) + 1; g.score += 250 * g.mult; g.ui.toast('Отбил!'); g.audio.ring(); R.cast.want('guard'); }
@@ -318,7 +322,7 @@ export class Bend {
   burst(P, n, up) { const g = this.g; n = Math.round(n * 1.6); up *= 1.2; for (let i = 0; i < n; i++) { const a = R0() * 6.28, k = R0() * up; g.scn.spray(P.x + Math.cos(a), P.y + 0.5, P.z + Math.sin(a), Math.cos(a) * k + 9, 3 + R0() * up * 1.4, CZ + Math.sin(a) * k, 0.15 + R0() * 0.55, 1.2, i % 3 ? this.S.spray : null, 0.85, 11, 0.4); } g.audio.at(P, () => g.audio.splash(1)); g.shake = Math.max(g.shake, 0.7 * clamp(1 - P.distanceTo(g.r.pos) / 70, 0, 1)); }
 
   step(dt) {
-    this.balance(dt); this.duel(dt); if (!this.hand) return; const g = this.g, R = g.race; this.rocks.count = 0; this.rocks.visible = false; this.uT.value = g.t; this.jabT -= dt; g.impact?.step(dt);
+    this.balance(dt); (this.teach ||= new Teach(this.g, this.g.race)).step(); this.duel(dt); if (!this.hand) return; const g = this.g, R = g.race; this.rocks.count = 0; this.rocks.visible = false; this.uT.value = g.t; this.jabT -= dt; g.impact?.step(dt);
     if (this.ink && this.held().length) this.ink.getContext('2d').clearRect(0, 0, this.ink.width, this.ink.height);
     for (const slot of this.held()) { this.use(slot); const a = this.on;
     if (a) {
@@ -353,6 +357,7 @@ export class Bend {
   // каждая форма возвращает функцию шага; true = закончилась
   start(e) {
     if (e.f === 'zone') return (dt) => e.zone(dt, e.t);
+    if (e.f === 'tsunami') return tsunami(this, e); if (e.f === 'dome') return dome(this, e);
     const g = this.g, R = g.race, me = R.me, { lv, pw, tg } = e, w = tg.w, F = this.F, sp = () => w.speed * 0.85, el = this.el;
     if (e.f === 'rise' && el !== 'water') { // каждая стихия разгоняется по-своему
       this.burst(me.pos.clone(), 30 + lv * 30, 4 + lv * 2);
@@ -368,12 +373,12 @@ export class Bend {
       R.boost(me, 0.08 + 0.06 * lv * pw, 1.4 + lv); R.el.cover(me.w, me.x + 8, 20 + lv * 7, me.ix);
       const A = [this.take()], B = () => A.forEach((q) => q && (q.busy = false, q.m.visible = false)); if (A[0]) A[0].busy = true; A.push(this.take()); if (A[1]) A[1].busy = true; A.forEach((q) => q && q.reset(V3()));
       this.burst(me.pos.clone(), 40 + lv * 40, 4 + lv * 3);
-      return (dt) => { const k = e.t / (1.1 + lv * 0.3); if (k >= 1) { B(); return true; } A.forEach((q, i) => { if (!q) return; const side = i ? 1 : -1, H = (4 + lv * 3.5) * Math.sin(Math.PI * Math.min(1, k * 1.1)), goal = V3(-8 + 20 * k, H, side * (3 + lv * 1.4) * (1 - k * 0.55)); q.follow(goal, dt); q.u.uA.value = 1 - k * k; this.show(q, me.pos, 0.3 + 0.28 * lv, g.t); }); return false; };
+      return (dt) => { const k = e.t / (1.1 + lv * 0.3); if (k >= 1) { B(); return true; } A.forEach((q, i) => { if (!q) return; const side = i ? 1 : -1, H = (7 + lv * 5.5) * Math.sin(Math.PI * Math.min(1, k * 1.1)), goal = V3(-8 + 20 * k, H, side * (3 + lv * 1.4) * (1 - k * 0.55)); q.follow(goal, dt); q.u.uA.value = 1 - k * k; this.show(q, me.pos, 0.55 + 0.45 * lv, g.t); }); return false; };
     }
     if (e.f === 'wall' && !e.hill) { e.hill = true; this.terrain(w, tg.x, lv, 0.3 + 0.16 * lv, 'Гора воды'); }
     if (e.f === 'mass' && !e.hill) { e.hill = true; this.terrain(w, tg.x, lv, -(0.28 + 0.13 * lv), 'Провал'); }
     if (e.f === 'wall') {
-      const W = this.walls.find((q) => !q.busy) || this.walls[0]; W.busy = true; let x = tg.x, life = 1.8 + lv * 0.7; const span = 0.22 + 0.13 * lv, v0 = clamp(tg.v - span, 0, 1), v1 = clamp(tg.v + span, 0, 1), H = (2.6 + lv * 2.4) * Math.min(1.3, pw), hit = new Set(), q = W.m.geometry.attributes.position;
+      const W = this.walls.find((q) => !q.busy) || this.walls[0]; W.busy = true; let x = tg.x, life = 1.8 + lv * 0.7; const span = 0.22 + 0.13 * lv, v0 = clamp(tg.v - span, 0, 1), v1 = clamp(tg.v + span, 0, 1), H = (5 + lv * 4.2) * Math.min(1.3, pw), hit = new Set(), q = W.m.geometry.attributes.position;
       const base = Array.from({ length: 37 }, () => V3()); this.burst(frame(w, x, tg.v, F).P.clone(), 50 + lv * 30, 4 + lv * 2);
       return (dt) => {
         x += w.speed * 0.72 * dt; const k = e.t / life; if (el === 'bolt' && R0() < dt * 26) { const i = (R0() * 37) | 0, A = base[i].clone(), B = A.clone(); B.y += H; R.el.bolt(() => A, () => B, 0.14, 1.1); }
@@ -402,7 +407,7 @@ export class Bend {
       if (k < 1) {
         at.lerpVectors(O.clone().add(V3(me.pos.x - P0.x, 0, me.pos.z - P0.z).multiplyScalar(1 - k)), C, k * k * (3 - 2 * k)); at.y += Math.sin(Math.PI * k) * (e.f === 'mass' ? 10 + lv * 4 : 2 + lv);
         if (e.f === 'mass') { const r = 0.6 + lv * 0.55, ph = e.t * 17; at.x += Math.cos(ph) * r; at.z += Math.sin(ph) * r; at.y += Math.sin(ph * 1.7) * r * 0.7; }
-        if (q) { q.follow(at, dt); q.u.uA.value = 1; this.show(q, V3(), (e.f === 'mass' ? 0.55 + 0.45 * lv : 0.22 + 0.2 * lv) * Math.min(1.25, pw), g.t); }
+        if (q) { q.follow(at, dt); q.u.uA.value = 1; this.show(q, V3(), (e.f === 'mass' ? 1.1 + 0.75 * lv : 0.42 + 0.34 * lv) * Math.min(1.25, pw), g.t); }
         return false;
       }
       if (!hitAt) {
@@ -414,7 +419,7 @@ export class Bend {
       }
       if (e.f !== 'vortex') { done(); return true; }
       const u = (e.t - hitAt) / (1.2 + lv * 0.6); if (u >= 1) { done(); return true; }
-      const H = (4 + lv * 3) * Math.min(1.25, pw), W = (1.4 + lv * 1.1) * (1 - clamp((u - 0.75) / 0.25, 0, 1)) + 0.1, C9 = C.clone();
+      const H = (9 + lv * 5) * Math.min(1.25, pw), W = (2.2 + lv * 1.6) * (1 - clamp((u - 0.75) / 0.25, 0, 1)) + 0.1, C9 = C.clone();
       if (q) { for (let i = 0; i < N; i++) { const s = 1 - i / (N - 1), a = s * 15 - e.t * 13; q.P[i].set(Math.cos(a) * W * (0.4 + s), s * H * Math.min(1, u * 5), Math.sin(a) * W * (0.4 + s)); } q.u.uA.value = 1 - clamp((u - 0.7) / 0.3, 0, 1); this.show(q, C9, 0.2 + 0.2 * lv, g.t); }
       for (let i = 0; i < dt * 130; i++) { const a = R0() * 6.28, h = R0() * H; g.scn.spray(C9.x + Math.cos(a) * W, C9.y + h, C9.z + Math.sin(a) * W, sp() - Math.sin(a) * 8, 3 + R0() * 4, CZ + Math.cos(a) * 8, 0.1 + R0() * 0.2, 0.6, this.S.spray, 0.85, 8, 0.2); }
       for (const f of R.foes) if (!got.has(f) && !f.air && !f.out && f.pos.distanceTo(C9) < 3 + lv * 1.8) { got.add(f); if (el === 'bolt') { this.strike(f, 0.2 + 0.08 * lv, 1.2, { sky: true }); } else if (R.el.lift(f, 8 + lv * 3 * pw, me.ix, true)) this.stat.hit++; }
