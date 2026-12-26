@@ -49,7 +49,9 @@ export class Nav {
   // со спины через гребень на стену
   drop(F, inp) { const g = this.g, r = g.r, sn = Math.sin(r.th), hol = F.c.h > 0.4, vz = clamp(-sn * r.V * 0.62, 3.2, 11); r.v = VL - 0.012; r.vel.set(Math.max(r.V * Math.cos(r.th), g.base * 0.75), (inp && inp.up ? 4.2 : 2.6) + (hol ? 2.5 : 0), vz + (hol ? 3 : 0)); g.goAir(15, 0.9, true); r.air.drop = true; g.fan(F, 60, 1, 1.3); g.audio.jump(0.6); g.kick = Math.max(g.kick || 0, 0.5); g.trick('Через гребень', 160, { quiet: true }); }
   // на гребне держишь вверх: перелетаешь на спину
-  wantOver(inp) { return this.race.kind !== 'trick' && inp && inp.steer > 0.35 && !!this.side(this.g.w, 1); }
+  wantOver(inp) { return !!inp && inp.steer > 0.35; } // гребень пускает на любой волне: и на одиночной, и на трюковой
+  // козырёк трубы: подержал вверх, доска прошивает его и уходит на спину
+  pierce() { const g = this.g, r = g.r, old = r.pos.clone(); g.endLive(); g.inTube = false; r.pushT = 0; r.v = VL - 0.004; r.th = 0.9; r.thv = 0; r.V = Math.max(r.V, g.base * 0.95); const F = frame(g.w, r.x, r.v, g.F); r.pos.copy(F.P); g.glide(old, 0.3, 0.6); g.launch(F, true, 0.35); if (r.state === 'air') this.over(F); g.trick('Сквозь козырёк', 260, { quiet: true }); }
   over(F) { const g = this.g, r = g.r; r.air.back = true; r.air.aim = null; r.vel.z = -clamp(r.V * Math.sin(Math.max(r.th, 0.3)) * 0.42, 4, 9.5); r.vel.x *= 0.96; void F; }
   slip() { const g = this.g, r = g.r; r.mode = 'face'; r.v = VL + 0.014; r.th = Math.max(r.th, 0.55); r.thv = 0; r.V = Math.max(r.V, g.base * 0.8); g.endLive(); g.fan(g.F, 50, 1, 1); }
   airSide(w, r) { const zl = r.pos.z - w.Z - bend(w, r.x), n = this.side(w, zl < 0 ? 1 : -1); if (!n || inBand(n, r.x, r.pos.z) === null) return false; this.g.w = n; this.g.base = n.speed; n.curl = Math.min(n.curl, r.x - 46); r.air.back = zl > 0; r.air.aim = null; this.moved('перелетел'); return true; }

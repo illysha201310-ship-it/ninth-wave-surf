@@ -27,7 +27,7 @@ const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), damp = (a, b, l,
 const UP = V3(0, 1, 0), AX = V3(1, 0, 0), AZ = V3(0, 0, 1);
 export const CONTEST = 360;
 // что умеет серфер с каждым уровнем. Прыжок, вращение, инди, скольжение и труба есть сразу
-export const SKILLS = [['spin', 2, 'Оборот 360 на воде', 'K на волне'], ['shaka', 2, 'Шака', 'L на волне'], ['slide', 3, 'Пауэрслайд', 'S вместе с A или D'], ['flip', 3, 'Сальто', 'S или W в воздухе'], ['method', 4, 'Метод', 'K в воздухе'], ['flow', 5, 'Поток', 'Shift, когда шкала полная'], ['nose', 6, 'Хэнг-тен', 'J на волне'], ['super', 7, 'Супермен', 'L в воздухе'], ['loop', 8, 'Петля в трубе', 'A внутри трубы'], ['rocket', 9, 'Ракета', 'J и K в воздухе']];
+export const SKILLS = [['spin', 2, 'Оборот 360 на воде', 'K на волне'], ['shaka', 2, 'Шака', 'L на волне'], ['slide', 3, 'Пауэрслайд', 'S вместе с A или D'], ['flip', 3, 'Сальто', 'S или W в воздухе'], ['method', 4, 'Метод', 'K в воздухе'], ['flow', 5, 'Поток', 'Shift, когда шкала полная'], ['nose', 6, 'Хэнг-тен', 'J на волне'], ['super', 7, 'Супермен', 'L в воздухе'], ['loop', 8, 'Петля в трубе', 'S и A внутри трубы'], ['rocket', 9, 'Ракета', 'J и K в воздухе']];
 const LV = Object.fromEntries(SKILLS.map(([k, l]) => [k, l])), NAMES = Object.fromEntries(SKILLS.map((q) => [q[0], q[2]])), RV = VL + 0.75 * 0.28 * (1 - VL);
 function blob() { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), g = x.createRadialGradient(128, 128, 0, 128, 128, 128); g.addColorStop(0, '#fff'); g.addColorStop(0.45, 'rgba(255,255,255,.8)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 256); return new THREE.CanvasTexture(c); }
 
@@ -289,7 +289,7 @@ export class Game {
     const drift = inp.down && Math.abs(steer) > 0.4 && f > 0.02 && !this.inTube && (this.has('slide') || (r.slideT > 0.5 && this.need('slide'))); r.slide = damp(r.slide, drift && this.has('slide') ? Math.sign(steer) : 0, 7, dt);
     if (inp.down && Math.abs(steer) > 0.4 && !this.inTube) r.slideT += dt; else { if (r.slideT > 0.45 && this.has('slide') && f > 0) { r.V += this.t - (r.slT || -9) > 6 ? Math.min(3.5, r.slideT * 3) : 0; r.slT = this.t; this.trick('Пауэрслайд', 160 + Math.min(3, r.slideT) * 260); this.fan(F, 90, Math.sign(r.slide), 1.6); this.audio.whoosh(); } r.slideT = 0; }
     const x9 = r.x, z9 = frame(w, r.x, r.v, this.F9 ||= newFrame()).P.z;
-    if (rc) this.gain9(dt); if (rideCore(r, w, F, steer, dt, { rail: !!rc, B, base: this.base, flow, up: inp.up, down: inp.down, drift, nose, tube: this.inTube, m, free: rc && rc.nav.free(steer), full: !!rc, loop: () => this.need('loop') })) return this.startLoop(F); if (rc) { r.V9 = r.V; r.nV9 = this.n9; } if (rc) this.around(dt, w); if (rc && r.v < 0) rc.nav.edge(-1); const flat = rc && onFlat(r.v); if (flat) w.curl = Math.min(w.curl, r.x - 34);
+    if (rc) this.gain9(dt); if (rideCore(r, w, F, steer, dt, { rail: !!rc, B, base: this.base, flow, up: inp.up, down: inp.down, drift, nose, tube: this.inTube, m, free: rc && rc.nav.free(steer), full: !!rc, loop: () => (!rc || inp.down) && this.need('loop') })) return this.startLoop(F); if (rc) { r.V9 = r.V; r.nV9 = this.n9; } if (rc) this.around(dt, w); if (rc && r.v < 0) rc.nav.edge(-1); const flat = rc && onFlat(r.v); if (flat) w.curl = Math.min(w.curl, r.x - 34);
     if (r.fling > 0) { r.fling -= dt; r.th = damp(r.th, r.flTh, 16, dt); r.thv = 0; r.V = Math.max(r.V, this.base * 1.15); } else if (K.dash > 0) { r.th = damp(r.th, r.dth, 24, dt); r.thv = 0; } r.cutUp = Math.max(0, (r.cutUp || 0) - dt);
     if (r.pullT > 0) { r.pullT -= dt; r.v += (vOf(clamp(r.pullV, 0.05, 0.9)) - r.v) * (1 - Math.exp(-7 * dt)); } const hol = ss(0.25, 0.75, c.h), sn = Math.sin(r.th), cs = Math.cos(r.th); if (rc && !w.trial9) { hold9(r, w, x9, z9, dt); frame(w, r.x, r.v, F); } r.pos.copy(F.P); { const h = this.race.on ? this.race.life.rise(w, F.P) : 0; this.rs9 = damp(this.rs9 || 0, h, h > (this.rs9 || 0) ? 26 : 10, dt); if (this.rs9 > 0.01) r.pos.addScaledVector(F.N, this.rs9); } this.addOff(); r.nrm = NRM.copy(F.N); const nf = fOf(r.v);
     this.pump(dt, F, nf); if (rc) this.plunge(dt, F, nf);
@@ -309,6 +309,7 @@ export class Game {
     else if (d < -w.tl * 0.72 && r.inv <= 0) { r.qte = { t: Math.max(0.8, 1.7 - r.qn * 0.25) }; r.qte.T = r.qte.t; r.charge = 0; if (inp.jump) r.jh = true; this.audio.horn(); }
     else if (d < -w.tl * 0.72) w.curl = r.x + w.tl * 0.72; r.qn = Math.max(0, r.qn - dt * 0.12);
     if (!r.qte) { if (inp.jump && !r.jh) r.charge = Math.min(1, r.charge + dt * 1.9); if (!inp.jump) { r.jh = false; if (r.charge > 0) { const p = r.charge; r.charge = 0; if (F.N.y > 0.12) { this.launch(F, nf > 0.85, p); return; } } } }
+    if (rc && steer > 0.35 && !inp.down && hol > 0.02 && nf > 0.9 - 0.38 * hol && r.v < VL + 0.05) { if ((r.pushT = (r.pushT || 0) + dt) > 0.32) return rc.nav.pierce(); } else r.pushT = 0;
     // гребень: влетел круто = вылет, подъехал полого = скольжение по кромке
     if (rc && rc.kind !== 'trick' && !w.trial9 && rc.waves.length > 1) { // круглый купол: переезжаем его по воде. В воздух бросает трамплин или Space
       if (nf > 0.93 && hol < 0.3 && ((c.r > 0.35 && r.th > 0.55 && r.V * sn > 6) || r.fling > 0 || r.cutUp > 0)) { const p = r.fling > 0 ? 0.6 + 1.1 * r.flQ : r.cutUp > 0 ? 0.95 : r.charge; r.charge = 0; this.launch(F, true, p); return; }
@@ -394,7 +395,7 @@ export class Game {
     else if ((a.t > 0.12 && a.gap <= 0.02 && (r.vel.y < 0 || a.gap < -0.4))) this.land(h);
   }
   land(h) {
-    const r = this.r, a = r.air, st = this.board.st, w = this.w, F = frame(w, r.x, clamp(h.v, VF - 0.07, VL - 0.02), this.F), ns = Math.round(a.spin / PI), nf = Math.round(a.flip / TAU), es = Math.abs(a.spin - ns * PI), ef = Math.abs(a.flip - nf * TAU);
+    const r = this.r, a = r.air, st = this.board.st * (this.race.on && this.race.wild.has('ai1') ? 1.12 : 1), w = this.w, F = frame(w, r.x, clamp(h.v, VF - 0.07, VL - 0.02), this.F), ns = Math.round(a.spin / PI), nf = Math.round(a.flip / TAU), es = Math.abs(a.spin - ns * PI), ef = Math.abs(a.flip - nf * TAU);
     const bad = es > 1.05 * st || ef > 1.15 * st || (a.cur === 'g3' && !this.auto), sloppy = !bad && (es > 0.7 || ef > 0.75), old = r.pos.clone(), far = old.distanceTo(F.P); r.pos.copy(F.P); r.v = clamp(h.v, VF - 0.07, VL - 0.02); const imp = clamp(-r.vel.dot(F.N) / 16, 0.15, 1);
     // ровная посадка после настоящего полёта возвращает ход: это окно для контратаки
     if (!bad && a.t > 0.6 && es < 0.22 && ef < 0.22) { r.V += this.base * 0.14; this.addFlow(0.05); this.audio.tone(880, 0.16, 0.1, 'triangle', 0, 1320); if (this.race.on) this.trick('Чистая посадка', 90, { note: 'разгон' }); }

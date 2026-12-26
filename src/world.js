@@ -1,4 +1,4 @@
-// Открытый мир: ходьба, ныряние, зов волны, люди островов, жемчужины-дары, пять колец и гонка с Рэем.
+// Открытый мир: ходьба, ныряние, зов волны, люди островов. Сюжет: своя доска руками, ответ воды, другие, кто её слышит, Девятый вал.
 // Всё живое считается в системе волны (локально), а суша, люди и жемчужины стоят в мировых координатах.
 import * as THREE from '../vendor/three.module.js';
 import { sea, makeWave, stepWave, wx, wz, lx, lz, fr, seaY, amb, bend, frame, newFrame } from './wave.js';
@@ -11,25 +11,39 @@ import { rideCore, vOf, fOf } from './ride.js';
 const PI = Math.PI, TAU = PI * 2, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), damp = (a, b, l, dt) => a + (b - a) * (1 - Math.exp(-l * dt)), ang = (a) => Math.atan2(Math.sin(a), Math.cos(a)), V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const HEAD = 0.607; // серфер едет по волне наискосок: этот угол и есть его курс в системе волны
 const PEOPLE = {
-  oma: { id: 'oma', body: 'human', name: 'Ома', x: 5.5, z: -224, fur: '#a8714f', belly: '#c08a66', dark: '#3b2c5a', hair: '#e8e4ea', suit: '#7a5ab8', suit2: '#ffd98a', iris: '#6a4a2a', cut: 'knot' },
-  tik: { id: 'tik', body: 'human', name: 'Тик', x: 24, z: -258, k: 0.84, fur: '#c98a5e', belly: '#e0a880', dark: '#1d5f7a', hair: '#ffb12e', suit: '#23a6b8', suit2: '#fff1d6', iris: '#3f8f9a', cut: 'spike' },
-  ray: { id: 'ray', body: 'human', name: 'Рэй', x: -15, z: -238, fur: '#e8bd9a', belly: '#f4d0b2', dark: '#1a2036', hair: '#2b3a6b', suit: '#2c3f8f', suit2: '#8fe6ff', iris: '#3f7fd0', cut: 'braid' },
+  oma: { id: 'oma', body: 'human', name: 'Ома', x: 5, z: -223.4, fur: '#a8714f', belly: '#c08a66', dark: '#3b2c5a', hair: '#e8e4ea', suit: '#7a5ab8', suit2: '#ffd98a', iris: '#6a4a2a', cut: 'knot' },
+  tik: { id: 'tik', body: 'human', name: 'Тик', x: 17, z: -223.3, k: 0.84, fur: '#c98a5e', belly: '#e0a880', dark: '#1d5f7a', hair: '#ffb12e', suit: '#23a6b8', suit2: '#fff1d6', iris: '#3f8f9a', cut: 'spike' },
+  ray: { id: 'ray', body: 'human', name: 'Рэй', x: -15.3, z: -225.4, fur: '#e8bd9a', belly: '#f4d0b2', dark: '#1a2036', hair: '#2b3a6b', suit: '#2c3f8f', suit2: '#8fe6ff', iris: '#3f7fd0', cut: 'braid' },
 };
 const TALK = {
-  oma0: ['Проснулся. Значит, и тебе он снился: вал до неба, а за ним остров, которого нет на картах.', 'Это Первый остров. Он ушёл под воду, когда люди перестали звать волны и начали за ними гоняться.', 'Поднять его может только Девятый вал. А он приходит к тому, кого море знает по имени.', 'Пусть море тебя узнает. На рифе перед пляжем лежит жемчужина. Нырни за ней.'],
-  oma1: ['Риф прямо перед пляжем. Свет под водой не спутаешь ни с чем.'],
-  oma2: ['Волну не ловят. Выйди на глубину, держи курс и слушай, как дрожит вода.', 'Где дрожь чаще, туда и плыви. Море само поднимется там, куда ты смотришь.'],
-  oma5: ['Днём море говорит, ночью поёт. Поймай волну, когда вода светится.', 'Ложись у огня. Я разбужу, как взойдёт луна.'],
-  oma6: ['Ты видел? Море запомнило тебя: дар, голос и упрямство.', 'Следующий сон ведёт к Спящему, туда, где гора дышит. Но это уже другая глава.'],
-  oma7: ['Море никуда не денется. Плыви, куда смотришь.'],
-  tik0: ['Стой! На волне я развесил пять колец. Собери хотя бы четыре.', 'Позови волну и целься в кольца: они висят то внизу, то у самого гребня.'],
+  start: ['Дышишь. Это главное. Доску твою море вернуло двумя половинками, а тебя целиком.', 'Не горюй о ней. Чужая доска везёт. Своя слушается.', 'Море вчера выложило на берег три дерева. Обойди их, потрогай. Какое отзовётся, то и неси Тику.'],
+  wood: ['Кедр у старого корабля, олива под своим деревом, бальза за пирсом. Не торопись: с этим деревом тебе жить.'],
+  tikWood: ['О-о-о, да это же оно! Чувствуешь, как пахнет? Клади, клади!', 'Я держу, ты строгаешь. Мои доски все кривые, зато у меня опыт. Кривой.'],
+  tikShape: ['Смотри, какая! Только кромка тупая, как моя голова утром.', 'Камень у Рэя. Он будет ворчать. Не бойся, он на всех ворчит.'],
+  rayEdge: ['Кромка это не украшение. Тупая скользит, острая держит. Между ними падение.', 'Прижимай, но не жги. Камень сам скажет, когда хорошо: он звенит.'],
+  rayDone: ['Годится. Для первой.', 'Воск у Омы. Скажи, что я поздоровался. Нет, не говори.'],
+  omaWax: ['Рэй опять не поздоровался? Ну и ладно, я слышала, как камень звенел.', 'Воск держит ноги, а знак помнит, чья доска. Выбирай знак и три.'],
+  omaGo: ['Вот теперь она твоя. Иди на глубину, держи курс и слушай, как дрожит вода. Где дрожь чаще, туда и плыви.', 'Поймаешь волну, не дёргайся. Веди доску длинной дугой, вверх и вниз. И смотри, что ответит.'],
+  wait: ['Иди от берега на глубину. Круги пойдут чаще, тогда зови. Волна поднимется там, куда смотришь.'],
+  gift: ['Вода поднялась сама? Рядом с доской, как собака у ноги? Садись. Рассказывать буду долго.', 'Раньше волны шли на голос. Их звали домой, как лодки. Потом кто-то сказал: это сила. И все захотели больше.', 'Вода не ушла. Она просто перестала отвечать тем, кто приказывает.', 'Тебе ответила. Значит, просить ты умеешь. Проведи по ней рукой, как по гриве: она подхватит, поднимет, довернёт. Но поедешь всё равно ты.', 'И ты такой не один. Рэй слышит. Вольт слышит, Мила, Мако. Кто-то давно слушает только себя. Разберёшься.'],
+  try: ['Выйди в море от досок. Зажми кнопку мыши и веди рукой: линия это течение, вверх это подъём, вбок это вираж. Три раза, и рука запомнит.'],
+  tik0: ['Рука тёплая? После воды всегда тёплая. У меня нет. Я проверял на супе.', 'Зато я развесил на волне пять колец! Собери хотя бы четыре. Они то внизу, то у самого гребня, прямо дуга.'],
   tik1: ['Кольца на месте. Зови волну ещё раз, если хочешь.'],
-  ray0: ['Меня зовут Рэй. Во мне сидит гроза, поэтому я быстрее всех и поэтому же тону как камень.', 'Одна волна, полкилометра. Кто первый в большое кольцо, тот и прав.'],
+  ray0: ['Видел твои дуги. С пирса. Случайно.', 'Меня вода тоже слышит. Я быстрее всех и поэтому чаще всех падаю. Одна волна, полкилометра. Поехали.'],
   ray1: ['Ещё раз? Зови волну, я рядом.'],
+  rayAsk: 'Честно выиграно. Теперь ты знаешь: воду можно гнать, а можно слушать. Я гоню. Ома слушает. А ты?',
+  night: ['Днём море говорит, ночью поёт. Поймай волну, когда вода светится.', 'Ложись у огня. Я разбужу, как взойдёт луна.'],
+  nine: ['Ты слышишь? Нет, не ухом. Доской. Девятый идёт.', 'Его боялись, на него охотились, его проклинали. Прокатиться с ним до конца никто не попросил.', 'Выйди в море и жди. Когда его объявят, плыви к нему. Не бейся с ним. Проедь.'],
+  endFast: ['Прошёл с тобой до самых ворот. И не сбросил. А ты ведь гнал.', 'Рэй стоял на пирсе и забыл включить секундомер. Запомни этот день, второго такого не будет.', 'Вода ответила на скорость. Что ж. Может, это я чего-то не знала.'],
+  endSlow: ['Он ушёл тихо. Так уходят, когда их наконец услышали.', 'Первый остров лежит там, под водой. Говорят, он поднимется, когда Девятого проводят девять раз. Я считала. Это был первый.', 'Садись. Суп горячий, а море подождёт. Оно теперь тебя знает.'],
+  oma7: ['Море никуда не денется. Плыви, куда смотришь.'], tikIdle: ['Я ничего не трогал! Почти. Оно само упало.'], rayIdle: ['Не сейчас. Слушаю камень.'],
 };
-// главы первой истории: цель, куда вести стрелку
+const LOGS = { cedar: ['Кедр', 'Обломок киля. На нём кто-то десять лет плыл домой, и дерево запомнило дорогу. Держит ход и прощает ошибки.'], olive: ['Олива', 'Плотная, тяжёлая, корнями держала берег. Из такой когда-то вырезали порог дома. Цепко режет дугу.'], raft: ['Бальза', 'Плот, который нимфа построила, чтобы отпустить. Лёгкая, почти смеётся в руках. Высоко летит.'] };
+// главы истории: цель, куда вести стрелку, кто из людей ждёт на месте
 export const STEPS = [
-  { goal: 'Поговори с Омой на берегу', to: 'oma' }, { goal: 'Найди жемчужину на рифе и нырни за ней', to: 'pearl' }, { goal: 'Позови волну: плыви на глубину, держи курс, слушай круги. Потом пробел' }, { goal: 'Тик ждёт на пирсе', to: 'tik' }, { goal: 'Рэй ждёт на пляже: гонка один на один', to: 'ray' }, { goal: 'Поймай волну ночью, когда светится планктон', to: null }, { goal: 'Расскажи Оме, что видел', to: 'oma' }, { goal: '' },
+  { goal: 'Поговори с Омой у навеса', to: 'oma' }, { goal: 'Найди дерево для своей доски', to: 'wood' }, { goal: 'Отнеси дерево Тику в мастерскую', to: 'tik' }, { goal: 'Заточи кромку на камне у Рэя', to: 'ray' }, { goal: 'Возьми у Омы воск и выбери знак доски', to: 'oma' },
+  { goal: 'Первая волна: плыви на глубину, держи курс, слушай круги. Потом пробел. На волне веди длинные дуги' }, { goal: 'Расскажи Оме, что сделала вода', to: 'oma' }, { goal: 'Выйди в море от досок и трижды проведи воду рукой', to: 'boards' }, { goal: 'Тик придумал пять колец', to: 'tik' }, { goal: 'Рэй зовёт на гонку один на один', to: 'ray' }, { goal: 'Рэй хочет что-то спросить', to: 'ray' },
+  { goal: 'Поймай волну ночью, когда вода светится. Ома знает, как дождаться', to: 'oma' }, { goal: 'Выйди в море и проедь Девятый вал до конца', to: 'boards' }, { goal: 'Расскажи Оме о Девятом', to: 'oma' }, { goal: '' },
 ];
 
 export class World {
@@ -50,16 +64,23 @@ export class World {
   // ---------- вход и выход ----------
   enter() {
     const g = this.g, r = g.r; this.on = true; this.res = 0; this.dlg = null; this.arm = null; this.wv = null; this.breath = 1; this.lastIsle = null; this.fadeK = 0; this.ray.stop(); this.ray.stay = false; this.scn.nature.turtle.call = null;
-    r.state = 'foot'; r.x = lx(0.4, -240); r.z = lz(0.4, -240); r.a = -PI / 2; r.fx = r.fz = 0; r.vy = 0; r.skim = 0; r.y = this.floor(0.4, -240, 9); r.ground = true; r.pos.set(r.x, r.y, r.z); g.cy = -PI / 2; g.cp = 0.12; g.ty = NaN; this.pick(); this.goal(); g.kit.set(this.kitOf(g.riderDef));
+    r.state = 'foot'; r.x = lx(1.2, -245.5); r.z = lz(1.2, -245.5); r.a = PI / 2; r.fx = r.fz = 0; r.vy = 0; r.skim = 0; r.y = this.floor(1.2, -245.5, 9); r.ground = true; r.pos.set(r.x, r.y, r.z); g.cy = PI / 2; g.cp = 0.1; g.ty = NaN; this.pick(); this.saw = new Set(); this.arcs = 0; this.glow9 = 0;
+    { const w = this.sea9, s = this.st; if (s.step === 7 && (w.n.form || 0) - (s.f0 || 0) >= 3) { s.step = 8; g.keep(); setTimeout(() => g.ui.announce('РУКА ЗАПОМНИЛА ВОДУ', 'flow'), 1200); } if (s.step === 12 && w.giants > (s.g0 || 0)) { s.step = 13; g.keep(); } } this.logs(); this.goal(); g.kit.set(this.kitOf(g.riderDef));
   }
+  get yard() { return this.scn.nature.yard; }
+  get sea9() { return this.g.race.wild ? this.g.race.wild.path.w : { n: {}, giants: 0, got: [], rep: {} }; }
+  logs() { for (const q of this.yard.logs) q.m.visible = this.st.step < 2; }
+  // дуга на первой своей волне: на третьей вода отвечает сама
+  arc() { const g = this.g, w = g.w; if (!this.on || this.st.step !== 5 || !w || !w.world || this.woke) return; if (++this.arcs >= 3) this.wake9(); else g.ui.toast(this.arcs === 1 ? 'Вода дрогнула. Ещё дугу' : 'Она идёт рядом. Ещё одну'); }
+  wake9() { const g = this.g; this.woke = true; this.glow9 = 4.5; g.ui.announce('ВОДА ОТВЕТИЛА', 'flow'); g.audio.flow(); g.addFlow(1); g.kick = 1; g.r.V += 3; }
   leave() { this.on = false; this.dlg = null; this.g.ui.talk(null); this.g.ui.goal(''); this.ray.stop(); this.scn.U.uCall.value.w = 0; this.scn.nature.turtle.call = null; }
   goal() { const s = STEPS[this.st.step]; this.g.ui.goal(this.arm === 'rings' ? 'Позови волну и собери 4 кольца из 5' : this.arm === 'race' ? 'Позови волну: Рэй едет с тобой' : s.goal); }
-  advance(n) { if (n <= this.st.step) return; this.st.step = n; this.g.keep(); this.goal(); this.g.audio.ring(); }
-  toName() { return { oma: 'Ома', tik: 'Тик', ray: 'Рэй', pearl: 'Жемчужина' }[STEPS[this.st.step].to] || ''; }
-  target() { const s = STEPS[this.st.step]; if (this.arm || !s.to) return null; if (s.to === 'pearl') { const p = this.pearl(); return this.C.set(p.x, p.y + 0.8, p.z); } const n = this.npc[s.to]; return this.C.set(n.X, n.y + 2.1, n.Z); }
+  advance(n) { if (n <= this.st.step) return; this.st.step = n; if (n === 7) this.st.f0 = this.sea9.n.form || 0; if (n === 12) this.st.g0 = this.sea9.giants; this.g.keep(); this.logs(); this.goal(); this.g.audio.ring(); }
+  toName() { return { oma: 'Ома', tik: 'Тик', ray: 'Рэй', wood: 'Дерево', boards: 'Доски' }[STEPS[this.st.step].to] || ''; }
+  target() { const s = STEPS[this.st.step]; if (this.arm || !s.to) return null; if (s.to === 'wood') { const r = this.g.r, X = wx(r.x, r.z), Z = wz(r.x, r.z), L = this.yard.logs, F = L.filter((q) => !this.saw?.has(q.id)), q = (F.length ? F : L).slice().sort((a, b) => Math.hypot(a.x - X, a.z - Z) - Math.hypot(b.x - X, b.z - Z))[0]; return this.C.set(q.x, this.T.at(q.x, q.z) + 1.1, q.z); } if (s.to === 'boards') return this.C.set(0.4, this.T.at(0.4, -240) + 1.9, -240); const n = this.npc[s.to]; return this.C.set(n.X, n.y + 2.1, n.Z); }
 
   // ---------- земля под ногами ----------
-  floor(X, Z, y) { let h = this.T.at(X, Z); if (X > 23 && X < 25 && Z > -262.4 && Z < -237.4 && y > 0.7) h = Math.max(h, 1.42); for (const u of this.scn.nature.huts) if (y > u.y - 1.0 && Math.hypot(X - u.x, Z - u.z) < 2.45) h = Math.max(h, u.y + 0.09); return h; }
+  floor(X, Z, y) { let h = this.T.at(X, Z); if (X > 23 && X < 25 && Z > -262.4 && Z < -237.4 && y > 0.7) h = Math.max(h, 1.42); for (const u of this.scn.nature.huts) if (y > u.y - 1.0 && Math.hypot(X - u.x, Z - u.z) < 2.45) h = Math.max(h, u.y + 0.09); return this.scn.nature.yard.floor(X, Z, y, h); }
   foot(dt, inp) {
     const g = this.g, r = g.r, K = g.kit, f = (inp.up ? 1 : 0) - (inp.down ? 1 : 0), s = -inp.steer, look = g.cy; let dx = Math.cos(look) * f - Math.sin(look) * s, dz = Math.sin(look) * f + Math.cos(look) * s; if (inp.dir) [dx, dz] = inp.dir; const L = Math.hypot(dx, dz), go = L > 0.2; if (L > 1) { dx /= L; dz /= L; }
     const X = wx(r.x, r.z), Z = wz(r.x, r.z), gy = this.floor(X, Z, r.y), wade = clamp(-gy / 0.7, 0, 1); r.run = go && inp.flow; const top = (go ? (r.run ? 8.6 : 4.8) : 0) * (1 - 0.5 * wade), acc = r.ground ? 9 : 2.2;
@@ -74,7 +95,7 @@ export class World {
     const press = inp.jump && !r.jh; r.jh = !!inp.jump; if (press && r.ground) { r.vy = K.id === 'elastic' ? 10.5 : K.id === 'mantis' ? 9 : 7.4; r.ground = false; g.audio.jump(0.3); }
     // шаг с упором в крутой склон: скользим вдоль него
     const step = (vx, vz) => { const nx = r.x + vx * dt, nz = r.z + vz * dt, h = this.floor(wx(nx, nz), wz(nx, nz), r.y + 0.6), d = Math.hypot(vx, vz) * dt; if (h - r.y > 1.15 * d + (r.ground ? 0.34 : 0.05)) return false; r.x = nx; r.z = nz; return true; }; if (!step(r.fx, r.fz)) { if (!step(r.fx, 0)) { if (step(0, r.fz)) r.fx = 0; else r.fx = r.fz = 0; } else r.fz = 0; }
-    const X1 = wx(r.x, r.z), Z1 = wz(r.x, r.z), h = this.floor(X1, Z1, r.y + 0.35); r.vy -= 21 * dt; r.y += r.vy * dt; if (r.y <= h || (r.ground && r.y - h < 0.45)) { if (!r.ground && r.vy < -5) { g.audio.noise(420, 120, 0.16, 0.25, 'lowpass'); g.rig.hit(Math.min(7, -r.vy * 0.4)); if (K.id === 'elastic' && inp.jump && r.vy < -6) { r.vy = Math.min(17, -r.vy * 1.12); r.y = h; r.pos.set(r.x, r.y, r.z); g.audio.tone(150, 0.25, 0.2, 'triangle', 0, 420); return; } } r.y = h; r.vy = 0; r.ground = true; } else r.ground = false;
+    { const q = this.yard.push([wx(r.x, r.z), wz(r.x, r.z)]); if (r.y < 4) { r.x = lx(q[0], q[1]); r.z = lz(q[0], q[1]); } } const X1 = wx(r.x, r.z), Z1 = wz(r.x, r.z), h = this.floor(X1, Z1, r.y + 0.35); r.vy -= 21 * dt; r.y += r.vy * dt; if (r.y <= h || (r.ground && r.y - h < 0.45)) { if (!r.ground && r.vy < -5) { g.audio.noise(420, 120, 0.16, 0.25, 'lowpass'); g.rig.hit(Math.min(7, -r.vy * 0.4)); if (K.id === 'elastic' && inp.jump && r.vy < -6) { r.vy = Math.min(17, -r.vy * 1.12); r.y = h; r.pos.set(r.x, r.y, r.z); g.audio.tone(150, 0.25, 0.2, 'triangle', 0, 420); return; } } r.y = h; r.vy = 0; r.ground = true; } else r.ground = false;
     r.step = (r.step || 0) + Math.hypot(r.fx, r.fz) * dt; r.sp = Math.hypot(r.fx, r.fz); r.V = r.sp; r.pos.set(r.x, r.y, r.z); r.nrm = UP; if (r.ground && r.step - (r.lstep || 0) > 1.25 && r.sp > 1) { r.lstep = r.step; g.audio.noise(h < 0.1 ? 1100 : 700, h < 0.1 ? 300 : 220, 0.10, h < 0.1 ? 0.10 : 0.045, h < 0.1 ? 'lowpass' : 'bandpass'); if (h < 0.05) { this.scn.ripple.splat(X1, Z1, 0.5, 0.22, 0.6); for (let i = 0; i < 6; i++) this.scn.spray(r.x, 0.1, r.z, r.fx * 0.5 + Math.random() * 2 - 1, 1 + Math.random() * 2, r.fz * 0.5 + Math.random() * 2 - 1, 0.07, 0.5); } }
     const w = amb(r.x, r.z); if (h < -0.62 && r.y < w - 0.3) this.toBoard(1);
   }
@@ -134,7 +155,7 @@ export class World {
   }
   call(course) {
     const g = this.g, r = g.r, X = wx(r.x, r.z), Z = wz(r.x, r.z), race = this.arm === 'race', rings = this.arm === 'rings', L = this.lane(X, Z, course), need = race ? 560 : rings ? 460 : 220; if (L.d < need) { g.ui.toast(race || rings ? `Нужно ${need} м чистой воды. Разверни курс от берега` : 'Впереди берег. Разверни курс к открытой воде'); return; }
-    const E = this.scn.env, k = Math.pow(this.res, 1.25), H = clamp(race ? 13 : rings ? 12 : (6 + 16 * k) * (1 + 0.15 * E.night + 0.5 * E.cur.rain), 5, Math.max(6, (L.low - 2.2) / 0.3)) * (this.st.step < 3 ? 0.75 : 1), speed = 19 * Math.sqrt(H / 15) * 1.04;
+    const E = this.scn.env, k = Math.pow(this.res, 1.25), H = clamp(race ? 13 : rings ? 12 : (6 + 16 * k) * (1 + 0.15 * E.night + 0.5 * E.cur.rain), 5, Math.max(6, (L.low - 2.2) / 0.3)) * (this.st.step < 6 ? 0.75 : 1), speed = 19 * Math.sqrt(H / 15) * 1.04;
     this.rebase(course - HEAD, 6, 24); const c = speed * 0.68, D = 62 + 2 * H, w = makeWave({ H, speed, hol: 0.97, tl: 14 + H * 1.7, T: sea.t + D / c, xp: -4, rnd: Math.random }); w.gz = D + 8; w.fade = 60; w.world = true;
     if (race || rings) { w.L = speed * 48; w.Zend = c * 52; } if (rings) { w.gate = 0; w.pts = []; for (let i = 0; i < 5; i++) w.pts.push(['gate', 150 + i * 78, vOf([0.35, 0.78, 0.45, 0.85, 0.55][i]), { n: i }]); w.got = 0; } else if (race) { w.pts = [['gate', 540, vOf(0.55), { fin: true }]]; w.fin = 540; } else g.sections(w);
     stepWave(w, 0); sea.waves.push(w); this.wv = w; this.res = 0; this.swing = 1.6; g.audio.horn(); g.audio.thunder(); g.rumble(1); g.shake = 0.9; g.ui.announce(race ? 'ГОНКА' : rings ? 'ПЯТЬ КОЛЕЦ' : `МОРЕ ОТВЕТИЛО, ${Math.round(H)} М`, 'flow'); if (race) this.ray.start(w);
@@ -151,29 +172,36 @@ export class World {
   choose(who, text, opts) { this.dlg = { who, opts, hold: true }; this.g.ui.talk(who, text, false, opts.map((o) => o[0])); }
   pre(dt, inp) {
     if (this.saved > 0) { this.saved -= dt; const g = this.g, r = g.r, top = seaY(r.x, r.z); r.y = Math.min(top, damp(r.y, top + 0.3, 1.6, dt)); r.pos.set(r.x, r.y, r.z); this.scn.nature.turtle.call.set(wx(r.x, r.z), r.y - 0.7, wz(r.x, r.z)); if (this.saved <= 0) { this.scn.nature.turtle.call = null; this.breath = 1; r.bx = r.x; r.bz = r.z; this.up(); } return { steer: 0 }; }
-    this.rawE = inp.exit; const d = this.dlg; if (!d) return inp; const e = inp.exit || inp.jump || inp.a1, q = inp.look || inp.a2; if (d.hold) { if (!e && !q) d.hold = false; return { steer: 0 }; }
+    this.rawE = inp.exit; if (this.g.modal) { this.eh = true; this.g.r.jh = true; return { steer: 0 }; } const d = this.dlg; if (!d) return this.eh && inp.exit ? { ...inp, exit: false, e: false } : inp; /* E, которой закрыли разговор, не становится приёмом */ const e = inp.exit || inp.jump || inp.a1, q = inp.look || inp.a2; if (d.hold) { if (!e && !q) d.hold = false; return { steer: 0 }; }
     if (d.opts) { const i = e ? 0 : q ? 1 : -1; if (i >= 0) { this.dlg = null; this.g.ui.talk(null); d.opts[i][1](); this.eh = true; } } else if (e) { d.i++; d.hold = true; if (d.i >= d.lines.length) { this.dlg = null; this.g.ui.talk(null); this.eh = true; if (d.done) d.done(); } else { this.g.ui.talk(d.who, d.lines[d.i], d.i < d.lines.length - 1); this.voice(d.who, d.lines[d.i]); } } this.g.r.jh = true; return { steer: 0 };
   }
   near() { // что можно сделать рядом
     const g = this.g, r = g.r, X = wx(r.x, r.z), Z = wz(r.x, r.z), s = this.st, id = g.riderDef.id; if (r.state === 'dive') { const wk = g.life.wreck; if (wk && !s.wreck && Math.hypot(wk.x - X, wk.z - Z) < 2.6 && Math.abs(wk.y - r.y) < 2.8) return ['Открыть сундук', () => { s.wreck = true; g.keep(); g.life.openWreck(); g.reward(50); g.audio.flow(); g.ui.announce('СУНДУК СЕВЕРНОГО ШТОРМА', 'flow'); g.ui.toast('На крышке вырезано: «Вал пришёл оттуда, где нет ветра»'); for (let i = 0; i < 90; i++) { const a = Math.random() * TAU, q = 0.5 + Math.random() * 2.5; this.scn.spray(lx(wk.x, wk.z), wk.y, lz(wk.x, wk.z), Math.cos(a) * q, 1 + Math.random() * 3, Math.sin(a) * q, 0.05, 2.2, V3(1.8, 1.25, 0.4), 1, 0, 0.3); } }]; for (const p of this.pearls) if (p.G.visible && Math.hypot(p.x - X, p.z - Z) < 2.6 && Math.abs(p.y - r.y) < 2.6) return ['Взять жемчужину', () => this.take(p)]; return null; }
     if (g.ride || r.state === 'under') return null; const st = s.step, want = STEPS[st].to, dst = (k) => { const n = this.npc[k]; return n.off ? 99 : Math.hypot(n.X - X, n.Z - Z) - (k === want ? 2 : 0); }, who = ['oma', 'tik', 'ray'].sort((a, b) => dst(a) - dst(b))[0], at = (k, R) => { const n = this.npc[k]; return k === who && !n.off && Math.hypot(n.X - X, n.Z - Z) < R; };
-    if (at('oma', 3.4)) return ['Поговорить с Омой', () => { if (st === 0) this.talk('Ома', TALK.oma0, () => this.advance(1)); else if (st === 1) this.talk('Ома', TALK.oma1); else if (st === 2) this.talk('Ома', TALK.oma2); else if (st === 5) this.talk('Ома', TALK.oma5, () => this.sleep(21.6)); else if (st === 6) this.talk('Ома', TALK.oma6, () => { this.advance(7); g.ui.announce('КОНЕЦ ПЕРВОЙ ГЛАВЫ', 'flow'); setTimeout(() => g.ui.toast('Вторая глава ещё не сделана. Море открыто'), 2600); }); else if (st === 7) this.choose('Ома', TALK.oma7[0] + ' Подождать у огня до другого времени?', [[this.scn.env.night > 0.4 ? 'До рассвета' : 'До ночи', () => this.sleep(this.scn.env.night > 0.4 ? 6.4 : 21.6)], ['Нет', () => {}]]); else this.talk('Ома', TALK.oma7); }];
-    if (at('tik', r.state === 'sea' ? 7 : 3.4)) return ['Поговорить с Тиком', () => this.talk('Тик', s.rings ? TALK.tik1 : TALK.tik0, () => { this.arm = 'rings'; this.pick(); this.goal(); })];
-    if (at('ray', 3.4)) return ['Вызвать Рэя на гонку', () => this.talk('Рэй', s.race ? TALK.ray1 : TALK.ray0, () => { this.arm = 'race'; this.pick(); this.goal(); })];
+    const say = (n, k, f) => this.talk(n, TALK[k], f), night = this.scn.env.night > 0.4;
+    if (at('oma', 3.4)) return ['Поговорить с Омой', () => { if (st === 0) say('Ома', 'start', () => this.advance(1)); else if (st === 1) say('Ома', 'wood'); else if (st === 4) say('Ома', 'omaWax', () => this.work('wax', () => { this.advance(5); say('Ома', 'omaGo'); })); else if (st === 5) say('Ома', 'wait'); else if (st === 6) say('Ома', 'gift', () => { this.advance(7); g.ui.announce('ДАР ВОДЫ', 'flow'); }); else if (st === 7) say('Ома', 'try'); else if (st === 11) say('Ома', 'night', () => this.sleep(21.6)); else if (st === 12) say('Ома', 'nine'); else if (st === 13) say('Ома', s.way === 'fast' ? 'endFast' : 'endSlow', () => { this.advance(14); g.reward(150); g.ui.announce('ДЕВЯТЫЙ ПРОВОЖЕН. ОСТАЛОСЬ ВОСЕМЬ', 'flow'); }); else this.choose('Ома', TALK.oma7[0] + ' Подождать у огня до другого времени?', [[night ? 'До рассвета' : 'До ночи', () => this.sleep(night ? 6.4 : 21.6)], ['Нет', () => {}]]); }];
+    if (at('tik', r.state === 'sea' ? 7 : 3.4)) return ['Поговорить с Тиком', () => { if (st === 2) say('Тик', 'tikWood', () => this.work('shape', () => { this.advance(3); say('Тик', 'tikShape'); })); else if (st < 8) say('Тик', 'tikIdle'); else say('Тик', s.rings ? 'tik1' : 'tik0', () => { this.arm = 'rings'; this.pick(); this.goal(); }); }];
+    if (at('ray', 3.4)) return [st === 9 || st > 10 ? 'Вызвать Рэя на гонку' : 'Поговорить с Рэем', () => { if (st === 3) say('Рэй', 'rayEdge', () => this.work('edge', () => { this.advance(4); say('Рэй', 'rayDone'); })); else if (st === 10) this.choose('Рэй', TALK.rayAsk, [['Гнать. Научи рывку', () => this.way('fast')], ['Слушать. Пойду к Оме', () => this.way('slow')]]); else if (st < 9) say('Рэй', 'rayIdle'); else say('Рэй', s.race ? 'ray1' : 'ray0', () => { this.arm = 'race'; this.pick(); this.goal(); }); }];
+    if (st === 1) for (const q of this.yard.logs) if (Math.hypot(q.x - X, q.z - Z) < 2.4) return [`Осмотреть: ${LOGS[q.id][0].toLowerCase()}`, () => { this.saw.add(q.id); this.choose(LOGS[q.id][0], LOGS[q.id][1], [['Взять это дерево', () => { s.log = q.id; g.audio.ring(); g.ui.toast(`${LOGS[q.id][0]} твой. Неси в мастерскую`); this.advance(2); }], ['Посмотрю другие', () => {}]]); }];
+    const pt = (k, R = 2.3) => { const p = this.yard.spots[k]; return r.state === 'foot' && Math.hypot(p[0] - X, p[1] - Z) < R; }; if (!this.arm) { if (pt('gate', 2.8)) return ['Гонки: выбрать заезд', () => g.ui.hub('race')]; if (pt('news')) return ['Почитать газету', () => g.ui.hub('news')]; if (pt('path')) return ['Мой путь и поручения', () => g.ui.hub('way')];
+      if (st > 4) { if (pt('bench')) return ['Перестрогать свою доску', () => this.work('shape')]; if (pt('stone')) return ['Подточить кромку', () => this.work('edge')]; if (pt('wax')) return ['Воск и новый знак', () => this.work('wax')]; } }
     const S = this.scn.nature.stone; if (Math.hypot(S.x - X, S.z - Z) < 4 && s.gift[id]) return ['Вернуть дар морю', () => this.choose('Камень Зова', `Камень гудит. Отдать «${KITS[s.gift[id]].name}» обратно?`, [['Отдать и снова плавать', () => { delete s.gift[id]; g.keep(); g.kit.set(this.kitOf(g.riderDef)); g.ui.kit(g.kit); g.audio.flow(); g.ui.announce('ДАР ВЕРНУЛСЯ В МОРЕ', 'flow'); }], ['Оставить', () => {}]])];
-    if (!this.arm && r.state === 'foot' && Math.hypot(X - 0.4, Z + 240) < 16) return ['Выйти в море: волны, звери, добыча', () => this.choose('Доска', 'Море открыто. Собирай жемчуг, усмиряй зверей и возвращайся, пока цел. Раз в несколько минут идёт Девятый вал.', [['Выйти в море', () => g.ui.sea()], ['Мой путь и поручения', () => g.ui.way()]])]; return null;
+    if (!this.arm && r.state === 'foot' && Math.hypot(X - 0.4, Z + 240) < 16) return ['Выйти в море', () => this.choose('Доска', 'Море открыто: длинные валы, жемчужные линии, морские друзья. Раз в несколько минут идёт Девятый вал.', [['В море', () => g.ui.sea()], ['Сначала урок в заводи', () => g.ui.hub('lesson')]])]; return null;
   }
   take(p) {
-    const g = this.g, s = this.st, id = g.riderDef.id, K = KITS[p.id], own = this.kitOf(g.riderDef) === p.id, fin = () => { if (s.step === 1) this.advance(2); }; if (own) { g.ui.announce('ЖЕМЧУЖИНА УЗНАЛА ТЕБЯ', 'flow'); g.addFlow(1); g.audio.flow(); p.sleep = 40; fin(); return; }
+    const g = this.g, s = this.st, id = g.riderDef.id, K = KITS[p.id], own = this.kitOf(g.riderDef) === p.id, fin = () => {}; if (own) { g.ui.announce('ЖЕМЧУЖИНА УЗНАЛА ТЕБЯ', 'flow'); g.addFlow(1); g.audio.flow(); p.sleep = 40; fin(); return; }
     this.choose('Жемчужина', `${K.name}. ${K.txt[1].replace('ЛКМ: ', '')}. ${K.txt[2].replace('ПКМ: ', '')}. Плата одна: плавать ты больше не сможешь, вода потянет ко дну. Камень Зова вернёт всё назад.`, [['Принять дар', () => { s.gift[id] = p.id; g.keep(); g.kit.set(p.id); g.ui.kit(g.kit); g.audio.flow(); g.shake = 1; g.ui.announce(K.name.toUpperCase(), 'flow'); p.sleep = 40; for (let i = 0; i < 120; i++) { const a = Math.random() * TAU, q = 1 + Math.random() * 4; this.scn.spray(g.r.x, g.r.y + 0.6, g.r.z, Math.cos(a) * q, Math.random() * 4 - 1, Math.sin(a) * q, 0.05, 1.6, V3(p.v.r, p.v.g, p.v.b).multiplyScalar(1.6), 1, 0, 0.5); } fin(); }], ['Оставить морю', () => { g.ui.toast('Жемчужина осталась на месте. Море это запомнило'); fin(); }]]);
   }
   sleep(h) { this.nap = 1.2; this.napTo = h; }
+  // работа над доской: окно с рубанком, камнем или воском. Доска хранится в career.bd
+  work(k, then) { const g = this.g, s = this.st; g.ui.craft(k, s.log || 'cedar', (q) => { g.trick({ shape: 'Форма снята', edge: 'Кромка звенит', wax: 'Доска блестит' }[k], 200 + 600 * q, { quiet: true }); if (then) then(); }); }
+  way(k) { const g = this.g, s = this.st, w = this.sea9, id = k === 'fast' ? 'd1' : 'ar1', who = k === 'fast' ? 'ray' : 'oma'; s.way = k; if (!w.got.includes(id)) w.got.push(id); w.rep[who] = (w.rep[who] || 0) + 1; g.keep(); this.talk('Рэй', k === 'fast' ? ['Тогда смотри. Рывок не ногами: воду отпускаешь на выдохе.', 'Ома будет качать головой. Пусть. Ночью вода светится, там и проверим.'] : ['Так и думал. Я тоже хотел. Терпения не хватило.', 'Скажи ей, что... Ничего. Иди ночью, когда вода светится. Тогда слышно лучше всего.'], () => { this.advance(11); g.ui.announce(k === 'fast' ? 'РЭЙ НАУЧИЛ РЫВКУ' : 'ДУГА ТЕПЕРЬ РАЗГОНЯЕТ', 'flow'); }); }
   // вызывается, когда серфер сошёл с волны
   ended(w, age, score, fell) {
-    this.pick(); if (!w || !w.world) return; w.Zend = Math.min(w.Zend, w.Z); w.fade = 50; const s = this.st, g = this.g; if (this.arm === 'rings') { const ok = w.got >= 4; g.ui.announce(ok ? `КОЛЬЦА: ${w.got} ИЗ 5` : `КОЛЬЦА: ${w.got} ИЗ 5, НАДО 4`, ok ? 'flow' : ''); if (ok) { s.rings = Math.max(s.rings, w.got); this.arm = null; g.reward(60); if (s.step === 3) this.advance(4); else this.goal(); g.keep(); } else this.goal(); }
-    else if (this.arm === 'race') { if (!w.won) g.ui.announce('РЭЙ ВПЕРЕДИ. ЕЩЁ РАЗ?'); this.ray.stop(true); if (w.won) { this.arm = null; if (s.step === 4) this.advance(5); else this.goal(); } }
-    else if (s.step === 2 && (age > 6 || score > 600)) { this.advance(3); setTimeout(() => g.ui.toast('Море запомнило твой голос'), 900); }
-    else if (s.step === 5 && this.scn.env.night > 0.4 && (age > 7 || score > 900)) this.advance(6); void fell;
+    this.pick(); if (!w || !w.world) return; w.Zend = Math.min(w.Zend, w.Z); w.fade = 50; const s = this.st, g = this.g; if (this.arm === 'rings') { const ok = w.got >= 4; g.ui.announce(ok ? `КОЛЬЦА: ${w.got} ИЗ 5` : `КОЛЬЦА: ${w.got} ИЗ 5, НАДО 4`, ok ? 'flow' : ''); if (ok) { s.rings = Math.max(s.rings, w.got); this.arm = null; g.reward(60); if (s.step === 8) this.advance(9); else this.goal(); g.keep(); } else this.goal(); }
+    else if (this.arm === 'race') { if (!w.won) g.ui.announce('РЭЙ ВПЕРЕДИ. ЕЩЁ РАЗ?'); this.ray.stop(true); if (w.won) { this.arm = null; if (s.step === 9) this.advance(10); else this.goal(); } }
+    else if (s.step === 5 && !this.woke && age > 16) { this.wake9(); this.advance(6); } else if (s.step === 5) { if (this.woke) this.advance(6); else g.ui.toast('Веди доску длиннее: A вверх, D вниз. Вода ждёт три дуги'); }
+    else if (s.step === 11 && this.scn.env.night > 0.4 && (age > 7 || score > 900)) { this.advance(12); setTimeout(() => g.ui.toast('Глубоко внизу что-то повернулось. Ома уже на ногах'), 900); } void fell;
   }
   gate(it) { const g = this.g, w = it.w; if (it.fin) return this.finish(true); w.got++; g.trick(`Кольцо ${w.got} из 5`, 500 + w.got * 150); g.audio.ring(); }
   finish(me) { const w = this.wv, g = this.g; if (!w || w.over) return; w.over = true; w.won = me; g.ui.announce(me ? 'ТЫ ПЕРВЫЙ' : 'РЭЙ ПЕРВЫЙ', me ? 'flow' : ''); if (me) { this.st.race++; g.reward(80); g.audio.cheer(); g.keep(); } else g.audio.horn(); }
@@ -194,6 +222,7 @@ export class World {
       if (R[4] && !walk && d < 8 && !p.said && !this.dlg) { p.said = true; g.ui.toast(R[4]); } if (!R[4]) p.said = false;
     }
     for (const p of this.pearls) { p.sleep = (p.sleep || 0) - dt; p.G.visible = p.sleep <= 0; const q = 1 + 0.12 * Math.sin(g.t * 2.3); p.orb.scale.setScalar(q); p.orb.material.color.copy(p.v).multiplyScalar(2.2 + 1.2 * Math.sin(g.t * 2.3)); if (p.G.visible && Math.hypot(p.x - X, p.z - Z) < 60 && Math.random() < dt * 9) this.scn.spray(lx(p.x, p.z) + Math.random() * 0.6 - 0.3, p.y + 0.3, lz(p.x, p.z) + Math.random() * 0.6 - 0.3, 0, 1.2, 0, 0.03 + Math.random() * 0.03, 5, V3(p.v.r, p.v.g, p.v.b).multiplyScalar(1.8), 1, 0, 0); }
+    if (this.glow9 > 0 && (r.state === 'water' || r.state === 'air')) { this.glow9 -= dt; const k = Math.min(1, this.glow9), c = Math.cos(g.r.a || 0); void c; for (let i = 0; i < 24; i++) { const q = i % 2 ? 1 : -1, u = Math.random(), t = g.t * 5 + u * 3; this.scn.spray(r.pos.x + (Math.random() - 0.7) * 3, r.pos.y + 0.3 + 1.7 * u * k, r.pos.z + q * (1.1 + 0.7 * Math.sin(t)), r.vel.x * 0.2 + 4, 1.8 + 2.4 * u, q * Math.cos(t) * 1.6, 0.08 + 0.12 * Math.random(), 0.9, V3(0.55, 1.35, 1.6), 1, -2, 0.4); } }
     this.ray.step(dt); if (inp.skip && !sea.waves.length) { E.tod = (E.tod + dt * 1.6) % 24; }
     if (r.state === 'under' && !g.kit.swim) { const tu = this.scn.nature.turtle; if (!tu.call) { tu.p.set(X + 7, r.pos.y - 1, Z + 4); tu.call = V3(); } tu.call.set(X, r.pos.y - 0.7, Z); } else if (this.saved <= 0 || !this.saved) this.scn.nature.turtle.call = null;
   }
@@ -201,9 +230,9 @@ export class World {
   // чем заняты люди: [x, z, куда смотрит, поза, мысль вслух]. Зависит от часа и погоды
   plan(k, E) {
     const h = E.tod, storm = E.cur.rain > 0.25, night = E.night > 0.55, t = this.g.t; if (this.g.soul?.gather && !storm && !night) return this.g.soul.spot(k);
-    if (k === 'oma') return storm ? [-4, -243, -PI / 2, 'watch', 'Ома смотрит на шторм и шевелит губами, будто считает волны'] : night ? [-1.75, -207, 0, 'perch'] : h > 17.6 ? [9, -241, -PI / 2, 'watch'] : [5.5, -224, -1.9, null];
-    if (k === 'tik') { if (storm || night) return storm ? [16, -207, -1.2, 'stand'] : [0.9, -205.5, -2.1, 'perch']; const q = (t / 13 | 0) % 4, L = [[24, -258, -PI / 2, null], [34, -236, -2.0, 'dig'], [40, -234, 2.8, 'dig'], [24, -250, -PI / 2, 'shaka']]; return L[q]; }
-    if (storm || night) return storm ? [-20, -207, -0.6, 'stand'] : [0.9, -208.5, 2.1, 'perch']; const q = (t / 19 | 0) % 3; return [[-15, -238, -PI / 2, 'mantis'], [-22, -236, -PI / 2, 'snake'], [-9, -239, -PI / 2, 'stand']][q];
+    if (k === 'oma') return storm ? [-4, -243, -PI / 2, 'watch', 'Ома смотрит на шторм и шевелит губами, будто считает волны'] : night ? [-1.75, -207, 0, 'perch'] : h > 17.6 ? [9, -241, -PI / 2, 'watch'] : [5, -223.4, -1.7, null];
+    if (k === 'tik') { if (storm || night) return storm ? [16, -207, -1.2, 'stand'] : [0.9, -205.5, -2.1, 'perch']; const q = (t / 13 | 0) % 4, L = [[17, -223.3, -PI / 2, null], [24, -256, -PI / 2, 'shaka'], [17, -223.3, -PI / 2, 'dig'], [33, -238, 2.8, 'dig']]; return L[q]; }
+    if (storm || night) return storm ? [-20, -207, -0.6, 'stand'] : [0.9, -208.5, 2.1, 'perch']; const q = (t / 19 | 0) % 3; return [[-15.3, -225.4, -PI / 2, 'stand'], [-22, -238, -PI / 2, 'mantis'], [-13, -240, -PI / 2, 'snake']][q];
   }
   // карта: рисованная лоция. Глубины ступенями с тушевой линией, берег заштрихован, путь пунктиром
   drawMap(cv) {

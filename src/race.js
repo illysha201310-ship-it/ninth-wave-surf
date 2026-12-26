@@ -31,8 +31,8 @@ import { Lesson } from './lesson.js';
 import { Rivalry } from './rivalry.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), damp = (a, b, l, dt) => a + (b - a) * (1 - Math.exp(-l * dt)), V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI;
-export const newFx = () => ({ bT: 0, bK: 0, sT: 0, sK: 0, slip: 0, inv: 0, spin: 0, up: 0, glide: 0, iced: 0, crest: 0, steam: 0 });
-const stepFx = (e, dt) => { for (const k of ['bT', 'sT', 'slip', 'inv', 'spin', 'up', 'glide', 'iced', 'crest']) e[k] = Math.max(0, e[k] - dt); };
+export const newFx = () => ({ bT: 0, bK: 0, sT: 0, sK: 0, slip: 0, inv: 0, spin: 0, up: 0, glide: 0, iced: 0, crest: 0, steam: 0, grip: 0 });
+const stepFx = (e, dt) => { for (const k of ['bT', 'sT', 'slip', 'inv', 'spin', 'up', 'glide', 'iced', 'crest', 'grip']) e[k] = Math.max(0, e[k] - dt); };
 
 // Соперник: та же физика езды, что у игрока, плюс голова
 class Foe {
@@ -124,7 +124,7 @@ export class Race {
     g.endLive(); r.mode = 'face'; r.slide = 0; r.fling = 0; r.offT = r.offD; r.vel.set(v, a.vy, (a.z1 - a.z0) / a.T); g.sheet(1.6); g.dent(0.8); g.fan(g.F, 110, 1, 1.7); g.crown(0.6); g.audio.jump(1); g.audio.whoosh(); g.kick = 0.9; g.shake = Math.max(g.shake, 0.35); g.goAir(a.g, a.T, true); r.air.hop = { w0: w, dir: Math.sign(w2.lane - w.lane), lip, y: 0 }; g.w = w2; g.base = w2.speed; this.hops++; r.V = v; return true;
   }
   landed(clean) { const g = this.g, h = g.r.air && g.r.air.hop; if (!h) return; g.trick(h.lip > 0.75 ? 'Перелёт с гребня' : 'Перелёт', 260 + 300 * h.lip, { quiet: true }); if (h.lip > 0.75 && clean) g.r.V += g.base * 0.08; g.crown(0.8); }
-  mod(m) { const e = this.me.fx; const Z = this.zone; let v = m.v * (Z ? Z.pace : 1) * (1 + this.riv.k(this.me)) * (1 + (e.bT > 0 ? e.bK : 0)) * (1 - (e.sT > 0 ? e.sK : 0)); if (!this.go) v *= 0.8; if (this.me.ch) v *= 1 - 0.12 * this.me.ch.k; return { ...m, v, t: m.t * (Z ? Z.turn : 1) * (this.me.ch ? 0.85 : 1) * (e.slip > 0 ? 0.4 : 1) * (e.spin > 0 ? 0.2 : 1), up: e.up > 0 ? 0.1 : m.up }; }
+  mod(m) { const e = this.me.fx; const Z = this.zone; let v = m.v * (Z ? Z.pace : 1) * (1 + this.riv.k(this.me)) * (1 + (e.bT > 0 ? e.bK : 0)) * (1 - (e.sT > 0 ? e.sK : 0)); if (!this.go) v *= 0.8; if (this.me.ch) v *= 1 - 0.12 * this.me.ch.k; return { ...m, v, t: m.t * (Z ? Z.turn : 1) * (this.me.ch ? 0.85 : 1) * (e.slip > 0 ? 0.4 : 1) * (e.spin > 0 ? 0.2 : 1) * (e.grip > 0 ? 1.25 : 1), up: e.up > 0 ? 0.1 : m.up }; }
   // вызывается до шага езды
   pre(dt, inp) {
     const g = this.g, r = g.r, e = this.me.fx; this.inp = inp; this.t += dt; if (this.les) this.les.step(this, dt); stepFx(e, dt); { let n = 1e9; for (const F of this.foes) if (!F.out) n = Math.min(n, Math.abs(F.r.x - r.pos.x)); const h = !this.go ? 0.1 : this.over ? 0.2 : Math.max(0.25, 0.85 - n / 90, r.pos.x > this.goal * 0.78 ? 1 : 0); g.audio.heat = damp(g.audio.heat, h, 0.8, dt); } this.me.cd[0] -= dt; this.me.cd[1] -= dt;
@@ -147,7 +147,7 @@ export class Race {
   // расстояние для ближнего боя: поперёк валов считаем вполовину, вода между ними проводит силу
   near9(a, b) { return Math.hypot(a.x - b.x, (a.y - b.y) * 0.7, (a.z - b.z) * (this.kind === 'boss' && this.waves.length < 2 ? 1 : 0.5)); }
   emit(type, d) { this.bus.t = this.t; return this.bus.emit(type, d); }
-  slow(who, k, t, o = {}) { const e = who.fx, r = who.r; if ((e.inv > 0 && !o.force) || (who.air && !o.sky) || who.out) return false; if (who.me && this.g.r.inv > 0) return false; const by = o.by && o.by !== who.ix ? this.rx.who(o.by) : null; if (!o.force && this.chg.guard(who, by)) return false; if (by && !o.force && this.beast.save(who)) return false; if (who.ch) this.chg.break(who, by); this.emit('hit', { who, by, k }); e.sK = k; e.sT = t; e.inv = t + 4; r.V *= 1 - k * 0.75; if (o.slip) e.slip = t; if (o.spin) e.spin = Math.min(0.9, t); if (who.me) { const g = this.g; g.mult = Math.max(1, g.mult - 2); g.shake = 0.9; g.rumble(0.8); this.hits++; g.r.wob = 0.8; } else who.splash && who.splash(26); return true; }
+  slow(who, k, t, o = {}) { const e = who.fx, r = who.r; if ((e.inv > 0 && !o.force) || (who.air && !o.sky) || who.out) return false; if (who.me && this.g.r.inv > 0) return false; const by = null; if (o.by && o.by !== who.ix) return false; /* сёрфинг, а не бой: чужая вода никого не тормозит */ if (who.ch) this.chg.break(who, by); this.emit('hit', { who, by, k }); e.sK = k; e.sT = t; e.inv = t + 4; r.V *= 1 - k * 0.75; if (o.slip) e.slip = t; if (o.spin) e.spin = Math.min(0.9, t); if (who.me) { const g = this.g; g.mult = Math.max(1, g.mult - 2); g.shake = 0.9; g.rumble(0.8); this.hits++; g.r.wob = 0.8; } else who.splash && who.splash(26); return true; }
   // у меня мало места в шейдере: держу рядом только ближние участки
   window() {
     const g = this.g, x = g.r.pos.x; this.winT = (this.winT || 0) - g.dt; for (const w of this.waves) { w.tubes = pick3(w.TT, x); w.ramps = pick3(w.RR, x); if (w.pat.length > 7) w.pat.sort((a, b) => key(a, x) - key(b, x)); }

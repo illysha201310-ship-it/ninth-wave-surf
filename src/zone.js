@@ -11,9 +11,9 @@ export class Zone {
     race.bus.on('*', (e) => {
       if (!this.live) return;
       if (e.type === 'trick') { if (e.val > 0) this.feed(e.name, 0.09 + Math.min(0.12, e.val / 7000)); }
-      else if (e.type === 'hit') { if (me(e.who) && e.by && !me(e.by)) this.miss(); else if (me(e.by) && !me(e.who)) this.feed('удар', 0.13); }
-      else if ((e.type === 'fall' || e.type === 'crash') && me(e.who || race.me) || e.type === 'struck' && me(e.who)) this.miss();
-      else if (e.type === 'two') this.feed('две руки', 0.1); else if (e.type === 'pass') this.feed('обгон', 0.1); else if ((e.type === 'counter' || e.type === 'block') && me(e.who)) this.feed(e.type, 0.16);
+      else if (e.type === 'carve') { if (e.q > 0.5) { this.feed('дуга', 0.1); this.good(); } } else if (e.type === 'form') this.feed('вода', 0.1);
+      else if ((e.type === 'fall' || e.type === 'crash') && me(e.who || race.me)) this.miss();
+      else if (e.type === 'two') this.feed('две руки', 0.1); else if (e.type === 'pass') this.feed('обгон', 0.1);
     });
   }
   get live() { return this.race.on && this.race.go && !this.race.over && this.race.kind !== 'lesson'; }
@@ -24,7 +24,7 @@ export class Zone {
   leave(hit) { const s = this.g.t - this.t0; this.long = Math.max(this.long, s); this.on = false; this.z = 0; this.rest = hit ? 14 : 22; this.L = []; this.ink = hit ? 0 : 0.35; this.race.emit('zone', { who: this.race.me, on: false, hit, s }); }
   // что даёт поток другим частям игры
   get turn() { return this.on ? 1.32 : 1; } get pace() { return this.on ? 1.05 : 1; } get charge() { return this.on ? 1.6 : 1; } get sight() { return this.on ? 1.22 : 1; }
-  good() { if (this.on && this.race.wild?.on) { const w = this.race.wild, m = w.path.has('d2') ? 2 : 1; w.dashN = Math.min(m, w.dashN + 1); } }
+  good() { if (this.on && this.race.wild?.on) { const w = this.race.wild, m = w.has('d2') ? 2 : 1; w.dashN = Math.min(m, w.dashN + 1); } }
   step(dt) {
     const g = this.g, U = g.scn.U; if (!this.race.on) return; if (this.on) { if ((this.t -= dt) <= 0 || !this.live) this.leave(false); } else { this.rest -= dt; const slow = g.r.V < g.base * 0.75; this.z = Math.max(0, this.z - dt * (slow ? 0.09 : 0.028)); }
     this.ink = Math.max(0, this.ink - dt * (this.ink > 0.5 ? 1.5 : 2.6)); if (this.eye > 0) this.eye -= dt; this.amt = damp(this.amt, this.on ? 1 : clamp((this.z - 0.62) * 0.9, 0, 0.34), this.on ? 7 : 4, dt); const calm = g.calm ? 0.4 : 1; V.copy(g.r.pos); V.y += 0.8; V.project(g.cam); U.uFp.value.set(clamp(V.x * 0.5 + 0.5, 0, 1), clamp(V.y * 0.5 + 0.5, 0, 1)); U.uFl.value.set(this.amt * calm, this.ink * calm, g.t, this.on ? 1 : 0); this.line();

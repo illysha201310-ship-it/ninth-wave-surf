@@ -37,6 +37,7 @@ function width(p, t) {
 }
 export const rocker = (b, x) => { const t = x / b.len + 0.5; return (t > 0.55 ? 0.17 * ((t - 0.55) / 0.45) ** 2.2 : 0) + (t < 0.2 ? 0.05 * ((0.2 - t) / 0.2) ** 2 : 0); };
 
+export const half = (b, t) => width(outline(b), t) * b.w; // половина ширины доски, t от хвоста к носу
 // контур сверху для значков: cx, cy центр, k точек на метр, нос вверх
 export function plan(b, cx, cy, k) { const ol = outline(b), sw = swal(b), P = [], N = 34; for (const m of [1, -1]) for (let i = 0; i <= N; i++) { const t = m > 0 ? i / N : 1 - i / N; P.push([cx + m * width(ol, t) * b.w * k, cy - (t - 0.5) * b.len * k]); } if (sw) P.push([cx, cy + (0.5 * b.len - 0.24) * k]); return 'M' + P.map((p) => p.map((v) => v.toFixed(2)).join(' ')).join('L') + 'Z'; }
 function shell(b) {

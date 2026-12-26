@@ -5,14 +5,14 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 // f: известность, s: стиль, cat: как это видят люди, top: важность для первой полосы
 export const DEEDS = {
   giant: { f: 40, s: 8, cat: 'giant', top: 10 }, boss: { f: 30, s: 5, cat: 'win', top: 9 }, claim: { f: 24, s: 5, cat: 'win', top: 9 }, win: { f: 14, s: 3, cat: 'win', top: 6 },
-  elite: { f: 10, s: 3, cat: 'win', top: 5 }, clutch: { f: 9, s: 5, cat: 'risk', top: 7 }, clean: { f: 7, s: 5, cat: 'wall', top: 5 }, flow: { f: 6, s: 8, cat: 'flow', top: 6 }, trick: { f: 4, s: 7, cat: 'trick', top: 4 },
+  elite: { f: 10, s: 3, cat: 'win', top: 5 }, clutch: { f: 9, s: 5, cat: 'risk', top: 7 }, clean: { f: 7, s: 5, cat: 'flow', top: 5 }, flow: { f: 6, s: 8, cat: 'flow', top: 6 }, trick: { f: 4, s: 7, cat: 'trick', top: 4 },
   haul: { f: 4, s: 0, cat: 'safe', top: 3 }, duel: { f: 4, s: 2, cat: 'win', top: 3 }, wash: { f: 2, s: 1, cat: 'lose', top: 2 }, last: { f: 2, s: 0, cat: 'lose', top: 2 }, fail: { f: 3, s: 0, cat: 'lose', top: 4 },
 };
 export const RANKS = [[0, 'Никто не знает'], [30, 'Слышали на причале'], [90, 'Узнают на острове'], [200, 'Имя в газете'], [400, 'Знает весь архипелаг'], [800, 'Живая легенда']];
 export const rankOf = (f) => { let i = 0; while (i + 1 < RANKS.length && f >= RANKS[i + 1][0]) i++; return i; };
 // прозвище даёт то, чего в твоей езде больше всего
-const STYLE = { air: ['Летучая Доска', 'живёт в воздухе'], wall: ['Каменная Стена', 'отбивает всё, что летит'], slip: ['Мокрое Мыло', 'уходит от ударов за миг до беды'], mage: ['Три Воды', 'вяжет приёмы без пауз'], hunt: ['Гроза Зверей', 'бьёт первым'], speed: ['Без Тормозов', 'обходит всех по кромке'] };
-const KIND = (n) => /Чистый уход/.test(n) ? 'slip' : /Отбил/.test(n) ? 'wall' : /Перехват/.test(n) ? 'hunt' : /Связка/.test(n) ? 'mage' : /усмирён/.test(n) ? 'hunt' : /Обгон|Рывок|Соперник/.test(n) ? 'speed' : 'air';
+const STYLE = { air: ['Летучая Доска', 'живёт в воздухе'], wall: ['Живая Труба', 'исчезает под козырьком и выезжает сухим'], slip: ['Мокрое Мыло', 'переезжает гребни, будто их нет'], mage: ['Три Воды', 'ведёт воду рукой'], hunt: ['Гладкая Дуга', 'чертит линии, как циркулем'], speed: ['Без Тормозов', 'обходит всех по кромке'] };
+const KIND = (n) => /[Тт]руб|козырёк/.test(n) ? 'wall' : /гребень|гребн/.test(n) ? 'slip' : /[Вв]одян|холма|чашу|Попутный|Закрутка/.test(n) ? 'mage' : /дуга|Карв|Катбэк|Срез|линия/.test(n) ? 'hunt' : /Обгон|Рывок|Соперник/.test(n) ? 'speed' : 'air';
 export class Fame {
   constructor(save, keep) { this.keep = keep; this.d = Object.assign(save.soul ||= {}, { fame: 0, swag: 0, skill: 0, n: {}, moves: {}, mix: {}, log: [], like: {}, issue: 0, papers: [], told: {}, tone: {}, inv: null, runs: 0, ...save.soul }); this.last = []; this.run = null; }
   get rank() { return rankOf(this.d.fame); }
