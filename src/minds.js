@@ -20,7 +20,7 @@ export class Minds {
   anger(F, d) { const M = F.mind; M.anger = clamp(M.anger + d * (d > 0 ? M.T.heat : 1), 0, 1.2); if (M.anger > 0.85 && !M.hot) { M.hot = true; F.grudge = Math.max(F.grudge, 8); this.stat.grudge++; this.say(F, 'rage', 1); } if (M.anger < 0.4) M.hot = false; }
   like(F, d) { const M = F.mind, was = M.like; M.like = clamp(M.like + d * M.T.heart, -1, 1); if (was < 0.55 && M.like >= 0.55) this.say(F, 'mate', 1); }
   pose(F, id, T = 1.6) { F.emo = { id, t: T }; }
-  near(D) { const x = this.g.r.pos.x; return this.race.foes.filter((F) => !F.out && Math.abs(F.x - x) < D); }
+  near(D) { const x = this.g.r.pos.x; return this.race.foes.filter((F) => !F.out && F.mind && Math.abs(F.x - x) < D); }
   hear(e) {
     const R = this.race, me = (q) => !!(q && q.me), F = [e.who, e.by].find((q) => q && q.mind); if (!R.on) return;
     if (e.type === 'hit' && me(e.by) && e.who && e.who.mind) { this.anger(e.who, 0.3); this.like(e.who, -0.08); this.say(e.who, 'hurt'); }

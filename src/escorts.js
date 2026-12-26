@@ -11,7 +11,7 @@ export class Escorts {
     return { G, flash, H: G.getObjectByName('H'), W: [0, 1].map((k) => ({ a: G.getObjectByName('wa' + k), b: G.getObjectByName('wb' + k), s: k ? -1 : 1 })), pos: V(), ph: i * 2.1, f: 0, hurt: 0, who: null };
   }
   step(dt) {
-    const g = this.g, R = g.race, C = g.crew, on = C.on && C.ok && R.on && R.kind !== 'lesson' && !g.filmOn, foes = on ? R.foes.filter((f) => !f.out).slice(0, 3) : []; this.t += dt;
+    const g = this.g, R = g.race, C = g.crew, on = C.on && C.ok && R.on && R.kind !== 'lesson' && !g.filmOn, foes = on ? R.foes.filter((f) => !f.out && !f.mob).slice(0, 3) : []; this.t += dt;
     for (let i = 0; i < Math.max(this.L.length, foes.length); i++) {
       const who = foes[i]; let e = this.L[i]; if (!who) { if (e) { e.G.visible = e.flash.visible = false; e.who = null; } continue; }
       e ||= this.L[i] = this.make(i);

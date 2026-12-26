@@ -5,6 +5,8 @@ import { faceAt, inBand, seaY } from './wave.js';
 
 const R0 = Math.random;
 export const PHASES = {
+  day: { kind: 'clear', h: 10.5, amp: 1, wind: 0.6, say: 'Ясный день' },
+  dusk: { kind: 'clouds', h: 15.2, amp: 1, wind: 1.2, say: 'Небо темнеет: он близко' },
   night: { kind: 'clear', h: 23.2, amp: 1, wind: 0.5, say: 'Ночь над большой водой' },
   dawn: { kind: 'clear', h: 6.05, amp: 1, wind: 0.5, say: 'Раннее утро' },
   storm: { kind: 'storm', h: 22, amp: 1.2, wind: 1.8, say: 'Ураган: босс на воде' },
@@ -20,7 +22,7 @@ export class Sky {
     this.dots = new THREE.Points(geo, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(c), size: 0.24, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0x8ff4ff, fog: false }));
     this.dots.frustumCulled = false; this.dots.visible = false; this.dots.layers.set(1); g.scene.add(this.dots);
   }
-  begin(ev) { for (const s of this.seed) s.X9 = s.y9 = undefined; this.P = ev.kind === 'boss' ? PHASES.storm : ((ev.seed || 7) + (ev.try || 0)) % 2 ? PHASES.night : PHASES.dawn; this.told = false; this.amp = 1; this.on = true; this.tick = 0; }
+  begin(ev) { for (const s of this.seed) s.X9 = s.y9 = undefined; this.P = ev.wild === 'giant' ? PHASES.dusk : ev.wild ? [PHASES.day, PHASES.day, PHASES.dawn][(ev.seed || 0) % 3] : ev.kind === 'boss' ? PHASES.storm : ((ev.seed || 7) + (ev.try || 0)) % 2 ? PHASES.night : PHASES.dawn; this.told = false; this.amp = 1; this.on = true; this.tick = 0; }
   end() { this.on = false; this.dots.visible = false; this.g.scn.plank = 0; }
   // wx: объект Weather; env: сутки и облака
   step(dt, wx, env) {

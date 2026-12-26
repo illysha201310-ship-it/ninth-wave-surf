@@ -309,7 +309,7 @@ export class Bend {
   // вертикальная стенка сбоку: держит удар с этой стороны
   wallUp(e) {
     const g = this.g, R = g.race, me = R.me, { lv } = e, dur = 2.2 + lv * 0.9, W = this.walls.find((q) => !q.busy) || this.walls[0]; W.busy = true;
-    const cr = V3().setFromMatrixColumn(g.cam.matrixWorld, 0), zs = Math.sign(cr.z * e.dir) || e.dir, H = 3.6 + lv * 1.4, q = W.m.geometry.attributes.position; this.guard = { dir: e.dir, till: g.t + dur }; g.ui.toast(e.dir < 0 ? 'Стенка слева' : 'Стенка справа'); this.burst(me.pos.clone().add(V3(2, 0, zs * 3.4)), 50, 6);
+    const cr = V3().setFromMatrixColumn(g.cam.matrixWorld, 0), zs = Math.sign(cr.z * e.dir) || e.dir, H = 3.6 + lv * 1.4, q = W.m.geometry.attributes.position; this.guard = { dir: e.dir, till: g.t + dur, at: g.t }; g.ui.toast(e.dir < 0 ? 'Стенка слева' : 'Стенка справа'); this.burst(me.pos.clone().add(V3(2, 0, zs * 3.4)), 50, 6);
     return (dt) => {
       const u = e.t / dur; if (u >= 1) { W.busy = false; W.m.visible = false; return true; }
       const up = Math.min(1, e.t * 6) * (1 - clamp((u - 0.8) / 0.2, 0, 1)), P = me.pos;
@@ -321,7 +321,7 @@ export class Bend {
   }
   // соперники бьют водой сбоку: есть время поставить стенку с той стороны или щит
   duel(dt) {
-    const g = this.g, R = g.race, me = R.me; if (!R.on || !R.go || R.over || R.les) { this.th = null; this.thWait = 5; return; }
+    const g = this.g, R = g.race, me = R.me; if (R.wild?.on || !R.on || !R.go || R.over || R.les) { this.th = null; this.thWait = 5; return; }
     const t = this.th;
     if (!t) {
       if (R.ev && R.ev.id === 'duo') return; if ((this.thWait = (this.thWait ?? 5) - dt) > 0 || g.r.state !== 'water') return;
@@ -345,7 +345,7 @@ export class Bend {
     for (const q of R.foes) if (!q.out && !q.done && q.pos.distanceTo(me.pos) < 6) this.strike(q, 0.1, 0.5, {});
     return true;
   }
-  strike(q, k, T, o) { const R = this.g.race; if (q.d.net) { if (q.out || q.done) return false; this.g.net.send({ t: 'hit', k }); this.burst(q.pos.clone(), 90, 8); this.stat.hit++; return true; } if (q.out || q.done || (!o.force && R.chg.guard(q, R.me))) return false; if (q.ch) R.chg.break(q, R.me); R.rx.hit(q, k * this.S.hit, T, R.me.ix, o); this.stat.hit++; if (R.t - (q.st9 ?? -9) > 0.8) { q.st9 = R.t; R.emit('struck', { who: q, by: R.me }); } this.knock(q, k); (this.g.impact ||= new Impact(this.g)).hit('#ff2b3d', 1);
+  strike(q, k, T, o) { const R = this.g.race; if (q.mob) { const ok = R.wild.hit(q, k, o || {}, this.now || 'whip'); if (ok) this.stat.hit++; return ok; } if (q.d.net) { if (q.out || q.done) return false; this.g.net.send({ t: 'hit', k }); this.burst(q.pos.clone(), 90, 8); this.stat.hit++; return true; } if (q.out || q.done || (!o.force && R.chg.guard(q, R.me))) return false; if (q.ch) R.chg.break(q, R.me); R.rx.hit(q, k * this.S.hit, T, R.me.ix, o); this.stat.hit++; if (R.t - (q.st9 ?? -9) > 0.8) { q.st9 = R.t; R.emit('struck', { who: q, by: R.me }); } this.knock(q, k); (this.g.impact ||= new Impact(this.g)).hit('#ff2b3d', 1);
     if (this.el === 'bolt') { const P0 = R.me.pos.clone(); P0.y += 1.4; R.el.bolt(() => P0, () => q.pos, 0.28, 1.3); } return true; }
   knock(q, k) { const g = this.g; if (!q.air) q.lift(0.9 + k * 2.5, 3 + k * 22, true); q.r.V *= 1 - Math.min(0.4, k * 1.3); q.splash(120); this.burst(q.pos.clone(), 110, 9); g.score += Math.round(2000 * k) * g.mult; g.ui.toast(`СБИТ: ${q.name}!`); g.shake = Math.max(g.shake, 0.5); g.audio.thud(); g.audio.splash(1); }
   // след стихии на воде: огонь греет, молния заряжает, земля оставляет камень
@@ -380,7 +380,7 @@ export class Bend {
     }
     this.keep(); }
     const wdt = g.wdt ?? dt;
-    for (const e of this.fx) { e.t += wdt; if (e.t < 0) continue; if (!e.step) e.step = this.start(e); if (e.step(wdt)) e.dead = true; }
+    for (const e of this.fx) { e.t += wdt; if (e.t < 0) continue; this.now = e.f; if (!e.step) e.step = this.start(e); if (e.step(wdt)) e.dead = true; } this.now = null;
     if (this.fx.some((e) => e.dead)) this.fx = this.fx.filter((e) => !e.dead);
   }
   reset() { this.th = null; this.guard = null; this.thWait = 5; if (!this.hand) return; this.cancel(); this.fx = []; for (const s of this.pool) { s.busy = false; s.m.visible = false; } for (const w of this.walls) { w.busy = false; w.m.visible = false; } this.rocks.visible = false; }

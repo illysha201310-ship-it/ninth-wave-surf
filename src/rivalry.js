@@ -9,7 +9,7 @@ export const RULE = { near: 100, take: 4, T: 22, win: 2, hold: 0.05, heart: 0.06
 export class Rivalry {
   constructor(race) { this.race = race; this.g = race.g; this.F = newFrame(); this.reset(); race.bus.on('struck', (e) => this.struck(e)); }
   reset() { this.own = new Map(); this.duel = null; this.ask = null; this.heart = null; this.askT = 16; this.cd = 0; this.stat = { won: 0, lost: 0, taken: 0, steal: 0 }; this.on = false; this.hide(); }
-  begin(ev) { this.reset(); const R = this.race; this.on = R.kind !== 'lesson' && R.kind !== 'boss' && ev.id !== 'duo' && R.waves.length > 1 && R.foes.length > 1; if (this.on) this.build(); this.marks = [0.16, 0.5].map((k) => R.goal * k); }
+  begin(ev) { this.reset(); const R = this.race; this.on = R.kind !== 'lesson' && R.kind !== 'boss' && R.kind !== 'free' && ev.id !== 'duo' && R.waves.length > 1 && R.foes.length > 1; if (this.on) this.build(); this.marks = [0.16, 0.5].map((k) => R.goal * k); }
   name(q) { return q.me ? 'Ты' : q.name; }
   live(q) { return q && !q.out && !q.done; }
   // прибавка к ходу: свой вал и Сердце
@@ -17,6 +17,7 @@ export class Rivalry {
   nearest() { const R = this.race; return R.foes.filter((f) => this.live(f) && f.pos.distanceTo(R.me.pos) < RULE.near).sort((a, b) => a.pos.distanceTo(R.me.pos) - b.pos.distanceTo(R.me.pos))[0] || null; }
   // клавиша V: принять чужой вызов или бросить свой
   press() {
+    if (this.race.wild?.on) return this.race.wild.press();
     const R = this.race, g = this.g; if (!this.on || !R.go || R.over || this.duel) return false; if (this.ask) { const f = this.ask.f; this.ask = null; this.start(f); return true; }
     if (this.cd > 0) { g.ui.toast(`Новый вызов через ${Math.ceil(this.cd)} с`); return false; } const f = this.nearest(); if (!f) { g.ui.toast('Подъедь к сопернику ближе, потом вызывай'); return false; } this.start(f); return true;
   }
