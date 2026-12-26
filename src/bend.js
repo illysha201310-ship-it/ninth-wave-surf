@@ -2,7 +2,7 @@
 // Жест не обязан быть ровным: смотрим только размах, направление и сколько раз провернули.
 import * as THREE from '../vendor/three.module.js';
 import { Impact } from './impact.js';
-import { tsunami, dome } from './mass.js';
+import { tsunami, dome, dragon, part } from './mass.js';
 import { Teach } from './teach.js';
 import { frame, newFrame } from './wave.js';
 import { CZ } from './arena.js';
@@ -67,20 +67,25 @@ class Serpent {
   }
 }
 
-const VS = 'varying vec2 q;varying vec3 n,p;void main(){q=uv;n=normalize(normalMatrix*normal);vec4 m=modelViewMatrix*vec4(position,1.);p=m.xyz;gl_Position=projectionMatrix*m;}';
-const NZ = 'float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}';
-const FS = 'uniform float uT,uA;uniform vec3 c1,c2,c3;varying vec2 q;varying vec3 n,p;' + NZ + 'void main(){vec3 N=normalize(n),V=normalize(-p);float f=1.-abs(dot(N,V));float w=sin(q.x*6.2832);float fl=nz(vec2(w*2.+q.y*7.,q.y*22.-uT*7.))*.65+nz(vec2(w*5.+13.,q.y*55.-uT*13.))*.35;vec3 c=mix(c1,c2,pow(f,1.3));c=mix(c,c3,smoothstep(.62,.82,fl+f*.18));c+=pow(max(0.,dot(N,normalize(vec3(.3,.8,.5)))),28.)*1.2;gl_FragColor=vec4(c,(.46+.45*f+.25*smoothstep(.6,.85,fl))*uA*(.45+.55*smoothstep(4.,11.,-p.z)));}';
-const FW = 'uniform float uT,uA;uniform vec3 c1,c2,c3;varying vec2 q;varying vec3 n,p;' + NZ + 'void main(){float fl=nz(vec2(q.x*16.,q.y*5.-uT*6.))*.6+nz(vec2(q.x*44.,q.y*14.-uT*11.))*.4;float top=smoothstep(.62,1.,q.y+fl*.25-.12),side=smoothstep(0.,.09,q.x)*smoothstep(1.,.91,q.x);vec3 c=mix(c1,c2,q.y);c=mix(c,c3,max(top,smoothstep(.66,.84,fl)));float a=(.62+.3*fl)*side*(1.-smoothstep(.93,1.08,q.y+fl*.16));gl_FragColor=vec4(c,a*uA*(.25+.75*smoothstep(3.,14.,-p.z)));}';
+// вода в руках — та же вода, что в море: цвета глубины и гребня, та же сеть пены и ночной планктон, без стеклянных бликов
+const VS = 'varying vec2 q;varying vec3 n,p,o;void main(){q=uv;n=normalize(normalMatrix*normal);vec4 w=modelMatrix*vec4(position,1.);o=w.xyz;vec4 m=viewMatrix*w;p=m.xyz;gl_Position=projectionMatrix*m;}';
+const SEA = 'uniform float uT,uA,uBio,uPl;uniform sampler2D uN;uniform vec3 uDeep,uMid,uGlowC,uFoam;varying vec2 q;varying vec3 n,p,o;'
+  + 'vec3 sea(float up,float f,float extra){float a=texture2D(uN,vec2(o.x*.045+uT*.04,(o.y+o.z*.7)*.05-uT*.11)).g,b=texture2D(uN,vec2(o.z*.11-uT*.03,(o.y+o.x*.5)*.12-uT*.19)).g;float cell=abs(a-.5)+abs(b-.5)*.8,net=1.-smoothstep(.03,.15,cell);'
+  + 'vec3 c=mix(uDeep,uMid,clamp(up+(a-.5)*.7,0.,1.));c=mix(c,uGlowC*.85,f*f*.42);vec3 vein=mix(uMid*1.5+uGlowC*.25,uFoam*.8,.45);vein=mix(vein,vec3(.82,.68,1.),uBio*.5);c=mix(c,vein,net*.72);'
+  + 'c=mix(c,uFoam*(.78-.2*uBio),clamp(extra,0.,1.));c+=uPl*vec3(.25,.9,1.)*pow(texture2D(uN,vec2(o.x*.31,o.y*.29+o.z*.23-uT*.1)).g,9.)*5.;return c;}';
+const FS = SEA + 'void main(){vec3 N=normalize(n),V=normalize(-p);float f=1.-abs(dot(N,V));float crest=smoothstep(.7,.95,texture2D(uN,vec2(q.x*2.,q.y*9.-uT*1.6)).g+f*.25),rim=smoothstep(.55,.92,f);gl_FragColor=vec4(sea(.2+.45*f+.18*N.y,f,crest*.45)+uGlowC*rim*.45+uFoam*pow(f,5.)*.35,clamp(.86+.14*f,0.,1.)*uA*(.5+.5*smoothstep(3.,9.,-p.z)));}';
+const FW = SEA + 'void main(){float fl=texture2D(uN,vec2(q.x*5.,q.y*1.6-uT*.7)).g*.6+texture2D(uN,vec2(q.x*13.,q.y*4.-uT*1.3)).g*.4;float top=smoothstep(.80,1.02,q.y+(fl-.5)*.55),side=smoothstep(0.,.11,q.x)*smoothstep(1.,.89,q.x);float a=side*(1.-smoothstep(.95,1.1,q.y+(fl-.5)*.5));vec3 N=normalize(n);gl_FragColor=vec4(sea(q.y*.85,1.-abs(N.z),top),a*uA*.96*(.3+.7*smoothstep(3.,14.,-p.z)));}';
 
 // докуда достаёт вода от героя на ступенях I, II, III
 const REACH = [15, 20, 26];
 const segD = (p, a, b) => { const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, t = clamp(((p.x - a.x) * x + (p.y - a.y) * y + (p.z - a.z) * z) / (x * x + y * y + z * z || 1), 0, 1); return Math.hypot(p.x - a.x - x * t, p.y - a.y - y * t, p.z - a.z - z * t); };
 
+export { VS, FS };
 export class Bend {
   bal = 1;
   constructor(g) { this.g = g; this.v9 = V3(); this.on = null; this.fx = []; this.F = newFrame(); this.nx = 0; this.ny = 0; this.sn = 0; this.jabT = 0; this.stat = { cast: 0, hit: 0 }; g.race.bus.on('go', () => setTimeout(() => { if (this.usable()) g.ui.toast(STYLE[g.race.me.pow.el].hint + ': зажми ПКМ, нарисуй путь и отпусти'); }, 1800)); }
   init() {
-    if (this.hand) return; const uT = { value: 0 }, W = STYLE.water, col = this.col = { c1: { value: W.c1.clone() }, c2: { value: W.c2.clone() }, c3: { value: W.c3.clone() } }; this.mats = []; const mk = (fs) => ({ uT, make: (u) => this.mats[this.mats.push(new THREE.ShaderMaterial({ uniforms: Object.assign(u, col), vertexShader: VS, fragmentShader: fs, transparent: true, depthWrite: false, side: THREE.DoubleSide })) - 1] });
+    if (this.hand) return; const uT = { value: 0 }, W = STYLE.water, col = this.col = { c1: { value: W.c1.clone() }, c2: { value: W.c2.clone() }, c3: { value: W.c3.clone() } }; this.mats = []; const S9 = this.g.scn.U, mk = (fs) => ({ uT, make: (u) => this.mats[this.mats.push(new THREE.ShaderMaterial({ uniforms: Object.assign(u, col, { uN: S9.uN, uFoam: S9.uFoam, uDeep: S9.uDeep, uMid: S9.uMid, uGlowC: S9.uGlowC, uBio: S9.uBio, uPl: S9.uPl }), vertexShader: VS, fragmentShader: fs, transparent: true, depthWrite: false, side: THREE.DoubleSide })) - 1] });
     this.uT = uT; const ms = mk(FS); this.pool = Array.from({ length: 6 }, () => new Serpent(this.g.scene, ms)); this.hand = this.pool[0]; this.hand.thin = true;
     const mw = mk(FW); this.walls = Array.from({ length: 2 }, () => { const u = { uT, uA: { value: 1 } }, g = new THREE.PlaneGeometry(1, 1, 36, 10), m = new THREE.Mesh(g, mw.make(u)); m.frustumCulled = false; m.layers.set(1); m.renderOrder = 7; m.visible = false; this.g.scene.add(m); return { m, u, busy: false }; });
     const rk = this.rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x8a6a46, roughness: 0.92, flatShading: true }), N * 3); rk.frustumCulled = false; rk.visible = false; rk.count = 0; this.g.scene.add(rk); this.m4 = new THREE.Matrix4(); this.qr = new THREE.Quaternion(); this.er = new THREE.Euler(); this.s9 = V3(); this.p9 = V3();
@@ -147,8 +152,10 @@ export class Bend {
     if (pair) { g.ui.toast('ДВЕ РУКИ!'); R.emit('two', { who: me }); } else if (lv === 3) R.emit('big', { who: me });
     if (pair || lv >= 2) (g.impact ||= new Impact(g)).hit(pair ? '#ff2bd6' : ['#19f6ff', '#19f6ff', '#ffd400'][lv - 1], pair ? 2 : lv - 1);
     R.emit('form', { list, pair });
-    if (pair) this.fx.push({ t: 0, f: list.includes('shield') || this.prev9?.includes('shield') ? 'dome' : 'tsunami', lv: 3, pw: pw * 1.35, dir, tg: { ...tg }, way, from, step: null }); this.prev9 = list;
-    list.forEach((f, i) => this.fx.push({ t: -i * 0.42, f, lv, pw: pair ? pw * 1.35 : pw, dir, tg: { ...tg }, way, from, step: null }));
+    if (pair) this.fx.push({ t: 0, f: ((has) => (has('shield') ? 'dome' : has('wall') ? 'dragon' : has('mass') ? 'part' : 'tsunami'))((k) => list.includes(k) || !!this.prev9?.includes(k)), lv: 3, pw: pw * 1.35, dir, tg: { ...tg }, way, from, step: null }); this.prev9 = list;
+    if (pair) this.fx = this.fx.filter((q9) => !q9.pre9 || q9.step);
+    const wait = both && this.two9 ? 0.45 : 0;
+    if (!pair) list.forEach((f, i) => this.fx.push({ t: -i * 0.42 - wait, pre9: wait > 0, f, lv, pw, dir, tg: { ...tg }, way, from, step: null }));
     this.stat.cast++; g.kit.act('throwP', 0.45); g.rig.hit(-3 - lv * 2); if (lv === 3) { g.stop = 0.1; g.shake = Math.max(g.shake, 0.7); }
     g.ui.toast(list.map((f) => this.S.names[f]).join(' → ') + (rush + air > 0.08 ? `  ·  с разгона +${Math.round((rush + air) * 100)}%` : ''));
     // свой голос у каждой формы
@@ -222,7 +229,7 @@ export class Bend {
     const g = this.g, R = g.race, r = g.r;
     if (!this.bar) { this.bar = document.createElement('div'); this.bar.style.cssText = 'position:fixed;left:50%;bottom:14px;transform:translateX(-50%);width:220px;height:8px;border-radius:6px;background:rgba(6,30,45,.55);overflow:hidden;pointer-events:none;z-index:5;display:none'; this.fill = this.bar.appendChild(document.createElement('div')); this.fill.style.cssText = 'height:100%;width:100%'; const t = this.bar.appendChild(document.createElement('div')); t.textContent = 'РАВНОВЕСИЕ'; document.body.appendChild(this.bar); this.cap = document.createElement('div'); this.cap.textContent = 'равновесие'; this.cap.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);color:#cdeefa;font:600 11px system-ui;letter-spacing:.08em;text-transform:uppercase;text-shadow:0 1px 3px #000;pointer-events:none;z-index:5;display:none'; document.body.appendChild(this.cap); }
     const show = !!(R.on && R.go && !R.over && !R.les);
-    if (!this.panel) { const d = (this.panel = document.createElement('div')); d.style.cssText = 'position:fixed;right:14px;top:50%;transform:translateY(-50%);width:210px;padding:10px 12px;border-radius:14px;background:rgba(4,20,36,.62);border:1px solid rgba(120,220,255,.35);color:#e6f8ff;font:600 13px system-ui;pointer-events:none;z-index:5;display:none'; d.innerHTML = '<div style="color:#7ff0ff;letter-spacing:.08em;font-size:11px;margin-bottom:6px">СПОСОБНОСТИ · ЛКМ левая рука · ПКМ правая</div>' + [['side', '← →', 'удар вбок'], ['lift', '↑', 'по центру: волна поднимает'], ['guard', '↕', 'сбоку: стенка'], ['shield', '◯', 'вокруг себя: щит'], ['wall', '⩘', 'зигзаг: гора'], ['mass', '●', 'держать: провал'], ['jet', '↝', 'любой путь: поток']].map(([k, ic, t]) => `<div data-k="${k}" style="display:flex;gap:8px;padding:3px 6px;border-radius:8px"><b style="width:30px;color:#7ff0ff">${ic}</b><span>${t}</span></div>`).join(''); document.body.appendChild(d); }
+    if (!this.panel) { const d = (this.panel = document.createElement('div')); d.style.cssText = 'position:fixed;right:14px;top:50%;transform:translateY(-50%);width:210px;padding:10px 12px;border-radius:14px;background:rgba(4,20,36,.62);border:1px solid rgba(120,220,255,.35);color:#e6f8ff;font:600 13px system-ui;pointer-events:none;z-index:5;display:none'; d.innerHTML = '<div style="color:#7ff0ff;letter-spacing:.08em;font-size:11px;margin-bottom:6px">СПОСОБНОСТИ · ЛКМ левая рука · ПКМ правая</div>' + [['side', '← →', 'удар вбок'], ['lift', '↑', 'по центру: волна поднимает'], ['guard', '↕', 'сбоку: стенка'], ['shield', '◯', 'вокруг себя: щит'], ['wall', '⩘', 'зигзаг: гора'], ['mass', '●', 'держать: провал'], ['jet', '↝', 'любой путь: поток']].map(([k, ic, t]) => `<div data-k="${k}" style="display:flex;gap:8px;padding:3px 6px;border-radius:8px"><b style="width:30px;color:#7ff0ff">${ic}</b><span>${t}</span></div>`).join('') + '<div style="color:#ff9ae8;font-size:11px;margin:8px 0 2px">ОБЕ КНОПКИ РАЗОМ</div><div>→ цунами · ◯ купол<br>⩘ дракон · ● море расступается</div>'; document.body.appendChild(d); }
     this.panel.style.display = show && innerWidth > 800 ? '' : 'none';
     if (show) { const now = this.on ? this.list() : []; for (const q of this.panel.querySelectorAll('[data-k]')) q.style.background = now.includes(q.dataset.k) ? 'rgba(127,240,255,.28)' : ''; const P = R.me.pow; if (P) P.e = Math.min(1, P.e + 0.06 * dt); }
     this.bar.style.display = this.cap.style.display = show ? '' : 'none'; if (!show) { this.bal = 1; return; }
@@ -357,7 +364,7 @@ export class Bend {
   // каждая форма возвращает функцию шага; true = закончилась
   start(e) {
     if (e.f === 'zone') return (dt) => e.zone(dt, e.t);
-    if (e.f === 'tsunami') return tsunami(this, e); if (e.f === 'dome') return dome(this, e);
+    if (e.f === 'tsunami') return tsunami(this, e); if (e.f === 'dome') return dome(this, e); if (e.f === 'dragon') return dragon(this, e); if (e.f === 'part') return part(this, e);
     const g = this.g, R = g.race, me = R.me, { lv, pw, tg } = e, w = tg.w, F = this.F, sp = () => w.speed * 0.85, el = this.el;
     if (e.f === 'rise' && el !== 'water') { // каждая стихия разгоняется по-своему
       this.burst(me.pos.clone(), 30 + lv * 30, 4 + lv * 2);
@@ -378,7 +385,7 @@ export class Bend {
     if (e.f === 'wall' && !e.hill) { e.hill = true; this.terrain(w, tg.x, lv, 0.3 + 0.16 * lv, 'Гора воды'); }
     if (e.f === 'mass' && !e.hill) { e.hill = true; this.terrain(w, tg.x, lv, -(0.28 + 0.13 * lv), 'Провал'); }
     if (e.f === 'wall') {
-      const W = this.walls.find((q) => !q.busy) || this.walls[0]; W.busy = true; let x = tg.x, life = 1.8 + lv * 0.7; const span = 0.22 + 0.13 * lv, v0 = clamp(tg.v - span, 0, 1), v1 = clamp(tg.v + span, 0, 1), H = (5 + lv * 4.2) * Math.min(1.3, pw), hit = new Set(), q = W.m.geometry.attributes.position;
+      const W = this.walls.find((q) => !q.busy) || this.walls[0]; W.busy = true; let x = tg.x, life = 1.8 + lv * 0.7; const span = 0.22 + 0.13 * lv, v0 = clamp(tg.v - span, 0, 1), v1 = clamp(tg.v + span, 0, 1), H = (3.5 + lv * 3.2) * Math.min(1.3, pw), hit = new Set(), q = W.m.geometry.attributes.position;
       const base = Array.from({ length: 37 }, () => V3()); this.burst(frame(w, x, tg.v, F).P.clone(), 50 + lv * 30, 4 + lv * 2);
       return (dt) => {
         x += w.speed * 0.72 * dt; const k = e.t / life; if (el === 'bolt' && R0() < dt * 26) { const i = (R0() * 37) | 0, A = base[i].clone(), B = A.clone(); B.y += H; R.el.bolt(() => A, () => B, 0.14, 1.1); }
