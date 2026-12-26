@@ -8,7 +8,7 @@ import { GLSL_SS, GLSL_SKY, GLSL_CAUS, GLSL_COMET, lin } from './env.js';
 export const SLOTS = 5, PN = 7;
 const VARY = 'varying vec3 vP,vNn; varying vec2 vQ; varying float vUp,vK,vHo,vSt,vLp,vBk,vV;';
 const FRAG = /* glsl */`
-uniform sampler2D uN,uSc,uRip; uniform highp sampler2D uSd; uniform vec3 uGlowC,uFoam,uRider; uniform float uT,uBio,uVolc,uH,uLava,uPl,uWeave,uIce; uniform vec4 uWh,uRipC,uCall; uniform vec2 uRes,uNF,uCallD; uniform float uWhA; ${GLOW_DECL}
+uniform sampler2D uN,uSc,uRip; uniform highp sampler2D uSd; uniform vec3 uGlowC,uFoam,uRider; uniform float uT,uBio,uVolc,uH,uLava,uPl,uWeave,uIce,uLace; uniform vec4 uWh,uRipC,uCall; uniform vec2 uRes,uNF,uCallD; uniform float uWhA; ${GLOW_DECL}
 ${VARY}
 ${GLSL_SKY}${GLSL_HM}${GLSL_CAUS}${GLSL_COMET}
 float lz(float d){return uNF.x*uNF.y/(uNF.y-d*(uNF.y-uNF.x));}
@@ -69,6 +69,8 @@ void main(){
   float big=texture2D(uN,ql*vec2(.006,.004)).r-.5;
   float amt=up*(.20+.03*vSt+.06*vHo)+up*big*.24+vLp*(.22+.5*vHo)+vBk*.42-uBio*.04-uPl*.03; float thr=1.10-amt,wd=.11+fwidth(val)*1.2; float foam=ss(thr-wd,thr+wd,val)*(.55+.45*nearF)*ss(.0,.04,up+vLp+vBk)*mix(1.,.30+.70*ss(.10,.60,web),up*vSt);
   foam=max(foam,vLp*vHo*ss(.25,.75,c.r+vLp*.45));
+  // кружево пены, как на большой воде: рваная сеть у подошвы, в ложбинах и языками вверх по стене
+  if(uLace>.01){ float l1=texture2D(uN,ql*vec2(.030,.022)+nl*.02).g,l2=texture2D(uN,ql*vec2(.085,.060)-nl*.015+vec2(.0,uT*.006)).g,cell=abs(l1-.5)+abs(l2-.5)*.8,net=1.-ss(.035,.035+.10+fwidth(cell),cell),lp9=ss(.42,.62,texture2D(uN,ql*vec2(.0085,.0062)).r+(1.-up)*.06-ss(.05,.55,up)*.16); foam=max(foam,net*lp9*uLace*(1.-.55*ss(.35,.9,up))*(1.-vK)); }
   // пена открытой воды: барашки в шторм и кружево у берега
   { float w1=texture2D(uN,q*.11+nn*.03).g,w2=texture2D(uN,q2*.043-uT*.003).g,cap=ss(1.02-uStorm*.30,1.22-uStorm*.26,w1*.6+w2*.6+(a.r-.5)*.8+min(vP.y-.4,1.6)*.16*uStorm)*.8; float rn=.5+.5*sin(dep*3.4+uT*.85+a.r*11.),lace=ss(.62,.92,w1*.62+texture2D(uN,q*.45+nn*.05).g*.42+rn*.22),sh=1.-ss(.25,2.6,dep); foam=max(foam,(1.-up)*max(cap*(1.-ss(.0,.22,up))*step(.01,uStorm+max(uChop-1.1,0.)),sh*lace*.85+(1.-ss(.02,.20,dep+(w1-.5)*.12))*.8)); }
   float mt=ss(.15,.95,a.r*.5+b.r*.45+c.r*.35-.12); vec3 fc=uFoam*mix(.84+.16*df,.55+.8*b.r,uBio)*mix(1.,.45,uNight*(1.-uBio)),mound=uFoam*mix(mix(.60,1.04,mt)*(.86+.16*df),mt*mt*1.1,uBio)*mix(1.,.45,uNight*(1.-uBio));

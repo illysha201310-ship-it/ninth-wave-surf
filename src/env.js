@@ -54,6 +54,7 @@ export const WEATHER = {
   clear: { name: 'Ясно', cov: 0.33, fog: 0.00042, chop: 0.8, gray: 0, rain: 0, wind: 0.5 },
   clouds: { name: 'Облака', cov: 0.60, fog: 0.00060, chop: 1.05, gray: 0.18, rain: 0, wind: 0.8 },
   fog: { name: 'Туман', cov: 0.52, fog: 0.0060, chop: 0.55, gray: 0.30, rain: 0, wind: 0.2 },
+  swell: { name: 'Большая вода', cov: 0.92, fog: 0.0012, chop: 1.35, gray: 0.76, rain: 0.42, wind: 1.3 },
   storm: { name: 'Шторм', cov: 0.90, fog: 0.0019, chop: 2.0, gray: 0.85, rain: 1, wind: 1.6 },
 };
 

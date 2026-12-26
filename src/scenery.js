@@ -19,7 +19,7 @@ export function createScenery(scene) {
   const ssj = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const val = (v) => ({ value: v }), v4 = () => new THREE.Vector4(), U = {
     uT: val(0), uChop: val(1), uN: val(noise), uTop: val(raw('#2d8fd6')), uHor: val(raw('#cfeefa')), uSunC: val(raw('#fff3cf')), uSunD: val(new THREE.Vector3(0, 1, 0)),
-    uDeep: val(raw('#0b5f86')), uMid: val(raw('#19a3b8')), uGlowC: val(raw('#7ff0d8')), uFoam: val(raw('#ffffff')), uFog: val(0.002), uNight: val(0), uStorm: val(0), uFlash: val(0), uUnder: val(0), uBio: val(0), uVolc: val(0), uLava: val(0),
+    uDeep: val(raw('#0b5f86')), uMid: val(raw('#19a3b8')), uGlowC: val(raw('#7ff0d8')), uFoam: val(raw('#ffffff')), uFog: val(0.002), uNight: val(0), uStorm: val(0), uLace: val(0), uFlash: val(0), uUnder: val(0), uBio: val(0), uVolc: val(0), uLava: val(0),
     ...glowU(), uRider: val(new THREE.Vector3()), uWh: val(v4()), uWhA: val(0), uX: val(0), uH: val(10), uDA: val(null), uDB: val(null), uDk: val(0), uFr: val(new THREE.Vector4(1, 0, 0, 0)), uHM: val(null), uH0: val(0),
     uSh: val(null), uShM: val(new THREE.Matrix4()), uShK: val(0), uSc: val(null), uSd: val(null), uRes: val(new THREE.Vector2()), uNF: val(new THREE.Vector2(0.15, 5200)), uRip: val(null), uRipC: val(new THREE.Vector4(0, 0, 0, 0)), uPl: val(0), uCall: val(v4()), uCallD: val(new THREE.Vector2(1, 0)), uWeave: val(0), uIce: val(0), uHush: val(0), uDent: val(v4()), uDentT: val(9),
   };

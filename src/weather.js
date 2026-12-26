@@ -5,13 +5,13 @@ import { vOf, fOf } from './ride.js';
 import { WEATHER } from './env.js';
 import { CZ } from './arena.js';
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), damp = (a, b, l, dt) => a + (b - a) * (1 - Math.exp(-l * dt)), R0 = Math.random, F9 = newFrame();
-const NEXT = { clear: 'clouds', clouds: 'storm', storm: 'clouds', fog: 'clear' };
-export const SAY = { clear: 'Прояснилось', clouds: 'Набежали облака', storm: 'Гроза', fog: 'Туман', night: 'Стемнело', day: 'Рассвело' };
+const NEXT = { clear: 'clouds', clouds: 'storm', storm: 'swell', swell: 'storm', fog: 'clear' };
+export const SAY = { clear: 'Прояснилось', clouds: 'Набежали облака', swell: 'Пошла большая вода', storm: 'Гроза', fog: 'Туман', night: 'Стемнело', day: 'Рассвело' };
 export class Weather {
   constructor(race) { this.race = race; this.g = race.g; this.rain = 0; this.heat = 0; this.wind = 0.5; this.dir = 1; this.sun = 1; this.night = 0; this.swell = 0; this.steam = 0; this.k = { fire: 1, water: 1, bolt: 1, earth: 1 }; this.nat = { ix: 0, name: 'Гроза', el: 'bolt', me: false, d: { wits: 0.5 }, get pos() { return race.g.r.pos; } }; }
   get env() { return this.g.scn.env; }
   begin(ev, sky, rnd) {
-    const e = this.env, s = { h: 10, span: 2, from: 'clear', to: 'clear', ...sky, ...(ev.sky || {}) }; this.plan = s; this.heat = this.swell = this.steam = 0; this.hT = 0; this.back = 0; this.gust = 0; this.gT = 9 + 6 * rnd(); this.zT = 4; this.dir = rnd() < 0.7 ? 1 : -1; this.told = {}; this.big = {};
+    const e = this.env, s = { h: 10, span: 2, from: 'clear', to: 'clear', ...sky, ...(ev.sky || {}) }; if (ev.kind !== 'lesson' && !ev.sky) { s.from = 'swell'; s.to = rnd() < 0.35 ? 'storm' : 'swell'; } this.plan = s; this.heat = this.swell = this.steam = 0; this.hT = 0; this.back = 0; this.gust = 0; this.gT = 9 + 6 * rnd(); this.zT = 4; this.dir = rnd() < 0.7 ? 1 : -1; this.told = {}; this.big = {};
     if (ev.kind !== 'lesson' && !ev.sky && s.to !== 'storm' && rnd() < 0.4) s.to = NEXT[s.to]; this.at = 0.22 + 0.25 * rnd(); this.turned = s.from === s.to; const S0 = this.g.spot || {}; e.live = null; e.setTime(s.h); e.set(s.from, true); e.frozen = false; e.next = 1e9; e.speed = s.span / 80; e.step(0); e.live = { C: Object.fromEntries(Object.entries(e.C).map(([k, v]) => [k, v.clone()])), light: e.light, amb: e.amb, night: e.night, y: e.sunW.y, fog: e.cur.fog, tod: e.tod, chop: e.cur.chop }; e.fresh(); void S0; this.read(0); this.last = { ...this.k };
   }
   end() { const e = this.env; if (e.live) { e.live = null; e.speed = 24 / 780; e.next = 140; } }

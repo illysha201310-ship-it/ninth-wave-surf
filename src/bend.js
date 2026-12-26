@@ -1,4 +1,4 @@
-// Жестовая магия четырёх стихий (эталон — вода). ПКМ: сосредоточиться, мышь лепит воду, ЛКМ выпускает. До трёх жестов подряд = три действия.
+// Жестовая магия четырёх стихий: держишь ПКМ и рисуешь путь — туда и летит. Круг — вихрь, зигзаг — стена, линия к себе — разгон. ПКМ: сосредоточиться, мышь лепит воду, ЛКМ выпускает. До трёх жестов подряд = три действия.
 // Жест не обязан быть ровным: смотрим только размах, направление и сколько раз провернули.
 import * as THREE from '../vendor/three.module.js';
 import { frame, newFrame } from './wave.js';
@@ -7,31 +7,27 @@ import { SPELLS } from './spells.js';
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), R0 = Math.random, R1 = () => R0() * 2 - 1;
 const UP = V3(0, 1, 0), N = 48, M = 14, WHITE = V3(1.3, 1.6, 1.8);
-export const FORMS = { jet: 'Струя', wall: 'Стена', vortex: 'Вихрь', rise: 'Подъём вала', mass: 'Глыба' };
+export const FORMS = { jet: 'Поток', wall: 'Стена', vortex: 'Вихрь', rise: 'Подъём вала', mass: 'Глыба' };
 // один каркас на все стихии: жесты, руки и камера общие; вид, звук, скорость и последствия свои
 const C3 = (r, g, b) => V3(r, g, b);
 export const STYLE = {
   water: { id: 't2', names: FORMS, c1: C3(0.01, 0.16, 0.3), c2: C3(0.12, 0.72, 0.82), c3: C3(0.92, 0.98, 1), spray: WHITE, T: 1, hit: 1, thick: 1, jag: 0, f: 280, q: 1.1, hint: 'Вода' },
-  fire: { id: 'f2', names: { jet: 'Огненный шар', wall: 'Огненная стена', vortex: 'Огненный смерч', rise: 'Реактивный рывок', mass: 'Метеор' }, c1: C3(0.55, 0.05, 0), c2: C3(1.5, 0.42, 0.03), c3: C3(2.2, 1.5, 0.5), spray: C3(2.2, 0.8, 0.12), add: true, T: 0.85, hit: 1.1, thick: 1.1, jag: 0.12, f: 140, q: 0.5, paint: 'T', hint: 'Огонь' },
+  fire: { id: 'f2', names: { jet: 'Огненный путь', wall: 'Огненная стена', vortex: 'Огненный смерч', rise: 'Реактивный рывок', mass: 'Метеор' }, c1: C3(0.55, 0.05, 0), c2: C3(1.5, 0.42, 0.03), c3: C3(2.2, 1.5, 0.5), spray: C3(2.2, 0.8, 0.12), add: true, T: 0.85, hit: 1.1, thick: 1.1, jag: 0.12, f: 140, q: 0.5, paint: 'T', hint: 'Огонь' },
   bolt: { id: 'b2', names: { jet: 'Разряд', wall: 'Грозовая ограда', vortex: 'Клетка', rise: 'Молниевый бросок', mass: 'Удар с неба' }, c1: C3(0.25, 0.14, 0.9), c2: C3(0.85, 0.75, 2), c3: C3(2, 2, 2.4), spray: C3(1.3, 1.2, 2.4), add: true, T: 0.3, hit: 0.9, thick: 0.32, jag: 0.55, f: 1900, q: 3.5, paint: 'Q', hint: 'Молния' },
-  earth: { id: 'e2', names: { jet: 'Камень', wall: 'Каменный гребень', vortex: 'Каменный вихрь', rise: 'Трамплин', mass: 'Скала' }, c1: C3(0.2, 0.12, 0.05), c2: C3(0.55, 0.4, 0.22), c3: C3(0.9, 0.75, 0.5), spray: C3(0.55, 0.45, 0.32), T: 1.35, hit: 1.3, thick: 1, jag: 0, f: 110, q: 0.7, rock: true, hint: 'Земля' },
+  earth: { id: 'e2', names: { jet: 'Камнепад', wall: 'Каменный гребень', vortex: 'Каменный вихрь', rise: 'Трамплин', mass: 'Скала' }, c1: C3(0.2, 0.12, 0.05), c2: C3(0.55, 0.4, 0.22), c3: C3(0.9, 0.75, 0.5), spray: C3(0.55, 0.45, 0.32), T: 1.35, hit: 1.3, thick: 1, jag: 0, f: 110, q: 0.7, rock: true, hint: 'Земля' },
 };
 const LV = [0, 0.55, 1.6], COST = [7, 14, 25], DRAIN = 0.045;
 
-// штрих мыши → форма. p: точки в долях меньшей стороны экрана, y вверх
-export function classify(p) {
-  let len = 0, turn = 0, a0 = null, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, last = p[0];
-  for (const q of p) {
-    x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y);
-    const dx = q.x - last.x, dy = q.y - last.y, d = Math.hypot(dx, dy); if (d < 0.015) continue;
-    const a = Math.atan2(dy, dx); if (a0 !== null) turn += Math.atan2(Math.sin(a - a0), Math.cos(a - a0)); a0 = a; len += d; last = q;
-  }
-  const w = x1 - x0, h = y1 - y0, dx = p[p.length - 1].x - p[0].x, dy = p[p.length - 1].y - p[0].y;
-  if (Math.abs(turn) > 4.2 && w > 0.06 && h > 0.06) return 'vortex';
-  if (len < 0.09) return 'jet';
-  if (w > h * 1.4) return 'wall';
-  if (h > w * 1.1) return dy > 0 ? 'rise' : 'mass';
-  return Math.abs(dx) > Math.abs(dy) ? 'wall' : dy > 0 ? 'rise' : 'mass';
+// рисунок → что делать. p: точки экрана в долях меньшей стороны, y вверх; home: где на экране герой; held: сколько держали
+export function classify(p, home, held) {
+  let len = 0, turn = 0, rev = 0, a0 = null, last = p[0];
+  for (const q of p) { const dx = q.x - last.x, dy = q.y - last.y, d = Math.hypot(dx, dy); if (d < 0.035) continue; const a = Math.atan2(dy, dx); if (a0 !== null) { const t = Math.atan2(Math.sin(a - a0), Math.cos(a - a0)); turn += t; if (Math.abs(t) > 2.1) rev++; } a0 = a; len += d; last = q; }
+  if (len < 0.07) return [held > 1.2 ? 'mass' : 'jet'];
+  const end = p[p.length - 1];
+  if (rev >= 3) return ['wall'];
+  if (Math.abs(turn) > 4.6) return len > 1.35 ? ['jet', 'vortex'] : ['vortex'];
+  if (home && len > 0.18 && Math.hypot(end.x - home.x, end.y - home.y) < 0.13) return ['rise'];
+  return ['jet'];
 }
 
 // живой водяной жгут: цепочка точек и труба вокруг неё
@@ -69,8 +65,10 @@ const NZ = 'float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.545
 const FS = 'uniform float uT,uA;uniform vec3 c1,c2,c3;varying vec2 q;varying vec3 n,p;' + NZ + 'void main(){vec3 N=normalize(n),V=normalize(-p);float f=1.-abs(dot(N,V));float w=sin(q.x*6.2832);float fl=nz(vec2(w*2.+q.y*7.,q.y*22.-uT*7.))*.65+nz(vec2(w*5.+13.,q.y*55.-uT*13.))*.35;vec3 c=mix(c1,c2,pow(f,1.3));c=mix(c,c3,smoothstep(.62,.82,fl+f*.18));c+=pow(max(0.,dot(N,normalize(vec3(.3,.8,.5)))),28.)*1.2;gl_FragColor=vec4(c,(.46+.45*f+.25*smoothstep(.6,.85,fl))*uA*(.45+.55*smoothstep(4.,11.,-p.z)));}';
 const FW = 'uniform float uT,uA;uniform vec3 c1,c2,c3;varying vec2 q;varying vec3 n,p;' + NZ + 'void main(){float fl=nz(vec2(q.x*16.,q.y*5.-uT*6.))*.6+nz(vec2(q.x*44.,q.y*14.-uT*11.))*.4;float top=smoothstep(.62,1.,q.y+fl*.25-.12),side=smoothstep(0.,.09,q.x)*smoothstep(1.,.91,q.x);vec3 c=mix(c1,c2,q.y);c=mix(c,c3,max(top,smoothstep(.66,.84,fl)));float a=(.62+.3*fl)*side*(1.-smoothstep(.93,1.08,q.y+fl*.16));gl_FragColor=vec4(c,a*uA*(.25+.75*smoothstep(3.,14.,-p.z)));}';
 
+const segD = (p, a, b) => { const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, t = clamp(((p.x - a.x) * x + (p.y - a.y) * y + (p.z - a.z) * z) / (x * x + y * y + z * z || 1), 0, 1); return Math.hypot(p.x - a.x - x * t, p.y - a.y - y * t, p.z - a.z - z * t); };
+
 export class Bend {
-  constructor(g) { this.g = g; this.v9 = V3(); this.on = null; this.fx = []; this.F = newFrame(); this.nx = 0; this.ny = 0; this.sn = 0; this.jabT = 0; this.stat = { cast: 0, hit: 0 }; g.race.bus.on('go', () => setTimeout(() => { if (this.usable()) g.ui.toast(STYLE[g.race.me.pow.el].hint + ': держи ПКМ и веди мышью, ЛКМ — выпустить'); }, 1800)); }
+  constructor(g) { this.g = g; this.v9 = V3(); this.on = null; this.fx = []; this.F = newFrame(); this.nx = 0; this.ny = 0; this.sn = 0; this.jabT = 0; this.stat = { cast: 0, hit: 0 }; g.race.bus.on('go', () => setTimeout(() => { if (this.usable()) g.ui.toast(STYLE[g.race.me.pow.el].hint + ': зажми ПКМ, нарисуй путь и отпусти'); }, 1800)); }
   init() {
     if (this.hand) return; const uT = { value: 0 }, W = STYLE.water, col = this.col = { c1: { value: W.c1.clone() }, c2: { value: W.c2.clone() }, c3: { value: W.c3.clone() } }; this.mats = []; const mk = (fs) => ({ uT, make: (u) => this.mats[this.mats.push(new THREE.ShaderMaterial({ uniforms: Object.assign(u, col), vertexShader: VS, fragmentShader: fs, transparent: true, depthWrite: false, side: THREE.DoubleSide })) - 1] });
     this.uT = uT; const ms = mk(FS); this.pool = Array.from({ length: 6 }, () => new Serpent(this.g.scene, ms)); this.hand = this.pool[0]; this.hand.thin = true;
@@ -94,17 +92,15 @@ export class Bend {
   begin(cx, cy) {
     if (!this.usable() || this.on) return false; this.init(); const g = this.g, R = g.race, me = R.me; this.dress(me.pow.el); if (g.aim.on) g.aim.cancel(); if (me.ch) return false; if (!me.pow.can(COST[0])) { g.audio.tone(150, 0.1, 0.1, 'square'); if (g.ui.deny) g.ui.deny(0, 'e'); return false; }
     R.chg.start(me, 0, LV[2], null); me.ch.bend = true; const p = this.unit(cx, cy);
-    this.on = { t: 0, k: 0, lv: 1, o: p, cur: p, stroke: [p], forms: [], still: 0, ch: me.ch };
+    this.on = { t: 0, k: 0, lv: 1, o: p, cur: p, stroke: [p], ch: me.ch };
     this.hand.busy = true; this.hand.H = this.hand.C = null; this.hand.reset(V3(0, 1.3, 0)); this.hand.u.uA.value = 1; this.tag.style.display = ''; this.ink.style.display = ''; this.trail = [[cx, cy]]; this.flow(true); return true;
   }
   move(cx, cy) {
-    const a = this.on; if (!a) return; const p = this.unit(cx, cy), s = a.stroke, L = s[s.length - 1]; const d = Math.hypot(p.x - L.x, p.y - L.y); a.cur = p; if (d < 0.012) return; a.still = 0;
-    // резкий разворот после заметного штриха = следующий жест
-    if (s.length > 5) { const B = s[Math.max(0, s.length - 4)], ux = L.x - B.x, uy = L.y - B.y, vx = p.x - L.x, vy = p.y - L.y, c = (ux * vx + uy * vy) / (Math.hypot(ux, uy) * d + 1e-6), span = Math.hypot(L.x - s[0].x, L.y - s[0].y); if (c < -0.35 && span > 0.12 && classify(s) !== 'vortex') { this.cut(); a.stroke = [L]; } }
-    this.trail.push([cx, cy]); if (this.trail.length > 60) this.trail.shift(); a.stroke.push(p); if (a.stroke.length > 90) a.stroke.shift();
+    const a = this.on; if (!a) return; const p = this.unit(cx, cy), s = a.stroke, L = s[s.length - 1], d = Math.hypot(p.x - L.x, p.y - L.y); a.cur = p; if (d < 0.012) return;
+    this.trail.push([cx, cy]); if (this.trail.length > 160) this.trail.splice(1, 1); s.push(p); if (s.length > 160) s.splice(1, 1);
   }
-  cut() { const a = this.on, f = classify(a.stroke); if (f === 'jet') return; a.forms.push(f); if (a.forms.length > 3) a.forms.shift(); this.g.audio.tone(520 + a.forms.length * 150, 0.14, 0.12, 'sine', 0, 760 + a.forms.length * 150); }
-  list() { const a = this.on, f = classify(a.stroke), L = [...a.forms]; if (f !== 'jet' || !L.length) L.push(f); return L.slice(-3); }
+  home() { const g = this.g, P = this.v9.copy(g.race.me.pos); P.y += 0.8; P.project(g.cam); return this.unit((P.x + 1) / 2 * innerWidth, (1 - P.y) / 2 * innerHeight); }
+  list() { const a = this.on; return classify(a.stroke, this.home(), a.t); }
   cancel() { if (!this.on) return false; const R = this.g.race; if (R.me && R.me.ch === this.on.ch) R.chg.end(R.me); this.close(); this.hand.busy = false; this.hand.m.visible = false; return true; }
   close() { this.on = null; if (this.tag) this.tag.style.display = this.ink.style.display = 'none'; this.flow(false); }
   // живой звук воды в руках: шум, который растёт с зарядом и свистит от быстрого жеста
@@ -114,11 +110,10 @@ export class Bend {
   }
   draw(a, list) {
     const cv = this.ink, g = this.g; if (cv.width !== innerWidth || cv.height !== innerHeight) { cv.width = innerWidth; cv.height = innerHeight; } const x = cv.getContext('2d'), T = this.trail; x.clearRect(0, 0, cv.width, cv.height); x.lineCap = x.lineJoin = 'round';
-    for (let i = 1; i < T.length; i++) { const k = i / T.length; x.strokeStyle = `rgba(170,238,255,${0.75 * k})`; x.lineWidth = 1.5 + 5 * k * a.lv / 2; x.beginPath(); x.moveTo(...T[i - 1]); x.lineTo(...T[i]); x.stroke(); }
-    // куда уйдёт: кольцо на цели
-    const t = this.target(a.lv), P = t.foe ? this.v9.copy(t.foe.pos) : this.v9.copy(frame(t.w, t.x, t.v, this.F).P); if (t.foe) P.y += 0.9; P.project(g.cam); if (P.z > 1 || list[list.length - 1] === 'rise') return;
-    const px = (P.x + 1) / 2 * cv.width, py = (1 - P.y) / 2 * cv.height, r = 14 + 6 * a.lv; x.strokeStyle = t.foe ? '#ffd27a' : 'rgba(200,244,255,.9)'; x.lineWidth = 2.5; for (let i = 0; i < 3; i++) { const s = g.t * 2.4 + i * 2.094; x.beginPath(); x.arc(px, py, r, s, s + 1.3); x.stroke(); }
-    if (t.foe) { x.fillStyle = '#ffd27a'; x.font = '600 13px system-ui'; x.textAlign = 'center'; x.fillText(t.foe.name, px, py - r - 7); }
+    const col = { water: '150,232,255', fire: '255,160,70', bolt: '205,185,255', earth: '228,190,130' }[this.el], n = T.length;
+    for (const [w9, al] of [[9 + 3 * a.lv, 0.22], [2.5 + a.lv, 0.95]]) { x.strokeStyle = `rgba(${col},${al})`; x.lineWidth = w9; x.beginPath(); x.moveTo(...T[0]); for (let i = 1; i < n; i++) x.lineTo(...T[i]); x.stroke(); }
+    if (n > 3) { const e = T[n - 1], s = T[n - 4], an = Math.atan2(e[1] - s[1], e[0] - s[0]), h = 16 + 3 * a.lv; x.fillStyle = `rgba(${col},.95)`; x.beginPath(); x.moveTo(e[0] + Math.cos(an) * h, e[1] + Math.sin(an) * h); x.lineTo(e[0] + Math.cos(an + 2.5) * h, e[1] + Math.sin(an + 2.5) * h); x.lineTo(e[0] + Math.cos(an - 2.5) * h, e[1] + Math.sin(an - 2.5) * h); x.fill(); }
+    else { x.strokeStyle = `rgba(${col},.95)`; x.lineWidth = 2.5; x.beginPath(); x.arc(T[0][0], T[0][1], 12 + 5 * a.lv, 0, 6.283); x.stroke(); }
   }
   take() { return this.pool.find((s) => !s.busy && s !== this.hand) || null; }
   // ЛКМ во время формирования
@@ -127,22 +122,68 @@ export class Bend {
     if (!P.spend(COST[lv - 1])) { this.cancel(); return false; }
     // разгон по волне и полёт усиливают удар
     const rush = clamp((me.V / me.w.speed - 1) * 0.9, 0, 0.45), air = g.r.state === 'air' ? 0.2 : 0, pw = (1 + rush + air) * P.aff();
-    const tg = this.target(lv), from = this.hand.P.map((q) => q.clone()); R.chg.end(me); this.close(); this.hand.busy = false; this.hand.m.visible = false;
-    list.forEach((f, i) => this.fx.push({ t: -i * 0.42, f, lv, pw, tg: { ...tg }, from, step: null }));
+    const way = this.way(lv), tg = this.aimed(list, lv), from = this.hand.P.map((q) => q.clone()); R.chg.end(me); this.close(); this.hand.busy = false; this.hand.m.visible = false;
+    list.forEach((f, i) => this.fx.push({ t: -i * 0.42, f, lv, pw, tg: { ...tg }, way, from, step: null }));
     this.stat.cast++; g.kit.act('throwP', 0.45); g.rig.hit(-3 - lv * 2); if (lv === 3) { g.stop = 0.1; g.shake = Math.max(g.shake, 0.7); }
     g.ui.toast(list.map((f) => this.S.names[f]).join(' → ') + (rush + air > 0.08 ? `  ·  с разгона +${Math.round((rush + air) * 100)}%` : ''));
     // свой голос у каждой формы
     const au = g.audio; list.forEach((f, i) => { const d = i * 0.42; if (f === 'jet') au.tone(900, 0.22, 0.16, 'sine', d, 240); else if (f === 'wall') { au.tone(70, 1.1, 0.32, 'sawtooth', d, 45); au.tone(140, 0.9, 0.14, 'triangle', d, 90); } else if (f === 'vortex') for (let k = 0; k < 4; k++) au.tone(300 + 130 * k, 0.3, 0.11, 'sine', d + k * 0.11, 520 + 130 * k); else if (f === 'rise') au.tone(90, 1.2, 0.3, 'triangle', d, 330); else au.tone(260, 0.7, 0.34, 'sine', d, 38); }); au.whoosh(); au.splash(0.4 + lv * 0.25); R.emit('cast', { bend: true, who: me, id: this.S.id, ult: lv === 3, k: a.k, tg: tg.foe, x: tg.x, w: tg.w }); return true;
   }
   // цель: соперник рядом с курсором, иначе вода под курсором, иначе впереди
-  target(lv) {
-    const g = this.g, R = g.race, me = R.me, range = 45 + lv * 20; let foe = null, bd = 0.3; const S = V3();
-    for (const q of R.foes) { if (q.out || q.done || Math.abs(q.x - me.x) > range + 25) continue; S.copy(q.pos).project(g.cam); if (S.z > 1) continue; const d = Math.hypot(S.x - this.nx, S.y - this.ny); if (d < bd) { bd = d; foe = q; } }
+  target(lv, nx = this.nx, ny = this.ny) {
+    const g = this.g, R = g.race, me = R.me, range = 45 + lv * 20; let foe = null, bd = 0.16; const S = V3();
+    for (const q of R.foes) { if (q.out || q.done || Math.abs(q.x - me.x) > range + 25) continue; S.copy(q.pos).project(g.cam); if (S.z > 1) continue; const d = Math.hypot(S.x - nx, S.y - ny); if (d < bd) { bd = d; foe = q; } }
     if (foe) return { foe, w: foe.w, x: foe.x + (foe.vx ?? foe.V) * 0.55, v: clamp(foe.r.v, 0.05, 0.95) };
-    const p = g.aim.pick(this.nx, this.ny, {});
+    const p = g.aim.pick(nx, ny, {});
     if (p && p.w) return { foe: null, w: p.w, x: clamp(p.x, me.x + 6, me.x + range), v: clamp(p.v, 0.05, 0.95) };
     return { foe: null, w: me.w, x: me.x + range * 0.6, v: clamp(me.r.v, 0.2, 0.8) };
   }
+  // куда ставить вихрь, стену и глыбу: середина нарисованного (глыба — под курсором)
+  aimed(list, lv) {
+    const T = this.trail; if (list[0] === 'mass' || list[0] === 'jet' && list.length === 1 || T.length < 3) return this.target(lv, ...this.ndc(T[T.length - 1]));
+    let x = 0, y = 0; for (const q of T) { x += q[0]; y += q[1]; } return this.target(lv, ...this.ndc([x / T.length, y / T.length]));
+  }
+  ndc(q) { return [q[0] / innerWidth * 2 - 1, 1 - q[1] / innerHeight * 2]; }
+  // нарисованный путь → точки на воде; соперник, через которого провели линию, добавляется в путь и не уворачивается
+  way(lv) {
+    const g = this.g, R = g.race, me = R.me, T = this.trail, range = 50 + lv * 25, W = [], S = V3(), n = Math.min(9, T.length - 1);
+    const far = T.length > 2 && Math.hypot(T[T.length - 1][0] - T[0][0], T[T.length - 1][1] - T[0][1]) > 24;
+    if (far) for (let i = 1; i <= n; i++) { const q = T[Math.round(i / n * (T.length - 1))], [nx, ny] = this.ndc(q), p = g.aim.pick(nx, ny, {}); if (p && p.w) W.push({ w: p.w, x: clamp(p.x, me.x - 18, me.x + range), v: clamp(p.v, 0.02, 0.98), s: q, foe: null }); }
+    for (const f of R.foes) { if (f.out || f.done || Math.abs(f.x - me.x) > range + 20) continue; S.copy(f.pos).project(g.cam); if (S.z > 1) continue; const px = (S.x + 1) / 2 * innerWidth, py = (1 - S.y) / 2 * innerHeight; let bi = -1, bd = 0.085 * Math.min(innerWidth, innerHeight); T.forEach((q, i) => { const d = Math.hypot(q[0] - px, q[1] - py); if (d < bd) { bd = d; bi = i; } }); if (bi >= 0) { const at = W.findIndex((o) => T.indexOf(o.s) > bi), o = { w: f.w, x: f.x, v: f.r.v, s: T[bi], foe: f }; if (at < 0) W.push(o); else W.splice(at, 0, o); } }
+    if (!W.length) { const t = this.target(lv); W.push({ w: t.w, x: t.x, v: t.v, foe: t.foe }); }
+    return W;
+  }
+  // полёт по нарисованному пути
+  path(e) {
+    const g = this.g, R = g.race, me = R.me, { lv, pw } = e, el = this.el, W = e.way, F = this.F, R9 = (1.9 + lv * 0.7) * (el === 'bolt' ? 1.15 : 1);
+    const q = this.take(); if (q) { q.busy = true; q.P.forEach((p, i) => p.copy(e.from[i])); }
+    const O = me.pos.clone(); O.y += 1.3; const pts = [O], lead = V3(), got = new Set(), at = V3();
+    const put = () => { pts.length = 1; for (const o of W) { const P = o.foe && !o.foe.out ? o.foe.pos.clone() : frame(o.w, o.x + lead.x, o.v, F).P.clone(); P.y += 1.1; pts.push(P); } };
+    put(); let len = 0; for (let i = 1; i < pts.length; i++) len += pts[i].distanceTo(pts[i - 1]);
+    const bolt = el === 'bolt', T = bolt ? 0.16 : clamp(len / (el === 'earth' ? 45 : 68), 0.3, 1.5);
+    const cr = (k) => { const n = pts.length - 1, s = Math.min(n - 1e-4, k * n), i = s | 0, u = s - i, p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(n, i + 2)], u2 = u * u, u3 = u2 * u; for (const c of ['x', 'y', 'z']) at[c] = 0.5 * (2 * p1[c] + (p2[c] - p0[c]) * u + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * u2 + (3 * p1[c] - p0[c] - 3 * p2[c] + p3[c]) * u3); return at; };
+    const k9 = (0.14 + 0.07 * lv * pw) * (bolt ? 1.1 : 1);
+    if (bolt) { // молния бьёт по всему пути сразу, ветвится и перескакивает на соседей
+      for (let i = 1; i < pts.length; i++) { const A = pts[i - 1].clone(), B = pts[i].clone(); R.el.bolt(() => A, () => B, 0.42, 1.4 + 0.7 * lv); R.el.bolt(() => A, () => B, 0.26, 0.8); if (lv > 1) { const C = B.clone(); C.x += R1() * 9; C.z += R1() * 9; C.y -= 1.5; R.el.bolt(() => B, () => C, 0.3, 0.8); } }
+      g.scn.U.uFlash.value = 0.35 + 0.15 * lv; R.el.fl = g.scn.U.uFlash.value; g.shake = Math.max(g.shake, 0.25 * lv); g.audio.thunder(); g.audio.noise(6000, 400, 0.35, 0.8, 'highpass'); }
+    const done = () => { if (q) { q.busy = false; q.m.visible = false; } };
+    let hitEnd = false;
+    return (dt) => {
+      lead.x += W[0].w.speed * 0.8 * dt; put(); const k = Math.min(1, e.t / T), head = cr(k).clone(); head.y += Math.sin(Math.PI * k) * (bolt ? 0 : 1.2);
+      if (bolt && !e.swept) { e.swept = true; for (let i = 0; i <= 14; i++) this.sweep(cr(i / 14).clone(), R9); } else if (!bolt && e.t <= T) this.sweep(head, R9);
+      if (q) { if (bolt) { for (let i = 0; i < N; i++) { const s = k * (1 - i / N * 0.9); q.P[i].copy(cr(s)); } } else q.follow(head, dt); this.show(q, V3(), (0.24 + 0.2 * lv) * Math.min(1.25, pw), g.t); q.u.uA.value = 1 - clamp((e.t - T) / 0.25, 0, 1); }
+      for (let i = 0; i < dt * (60 + 40 * lv); i++) g.scn.spray(head.x + R1() * 0.5, head.y + R1() * 0.5, head.z + R1() * 0.5, me.V * 0.6 + R1() * 4, R1() * 4, CZ + R1() * 4, 0.08 + R0() * 0.2, 0.6, this.S.spray, 0.85, 8, 0.1);
+      for (const f of R.foes) { if (got.has(f) || f.out || f.done) continue; let near = f.pos.distanceTo(head) < R9 + 0.6; if (bolt) for (let i = 1; i < pts.length && !near; i++) near = segD(f.pos, pts[i - 1], pts[i]) < R9; const marked = W.some((o) => o.foe === f); if (marked && k >= (bolt ? 0.2 : 1)) near = true; if (near && (marked || !f.air)) { got.add(f); if (this.strike(f, k9, 0.7 + 0.4 * lv, { sky: true, spin: lv > 2 })) { this.burst(f.pos.clone(), 40 + 20 * lv, 5 + lv); if (bolt) this.chain(f, lv - 1, got, k9 * 0.7); } } }
+      if (k >= 1 && !hitEnd) { hitEnd = true; const L = W[W.length - 1], E9 = head.clone(); this.burst(E9, 30 + lv * 30, 4 + lv * 2); this.mark(L.w, L.x + lead.x, L.v, R9 + lv, lv, el === 'earth' && lv > 1); R.el.ring(L.w, L.x + lead.x, L.v, R9 + 3, 0.6, 1); if (bolt && lv > 1) R.el.strike(me, L.w, L.x + lead.x, L.v, 0.05, 0.1 + 0.05 * lv, { R: R9 + lv }); }
+      if (e.t > T + 0.25) { done(); return true; } return false;
+    };
+  }
+  sweep(P, rad) {
+    const g = this.g; for (const it of g.items) { if (it.dead || it.pulled || it.mesh.position.distanceTo(P) > rad + 2) continue; if (it.type === 'star' || it.type === 'orb') it.pulled = true; else if (it.type === 'rock') { it.dead = true; it.mesh.visible = false; this.burst(it.mesh.position.clone(), 30, 6); g.ui.toast('Камень разбит'); } }
+    g.race.surge?.hit(P, rad);
+  }
+  chain(from, n, got, k) { const R = this.g.race; let a = from; for (let i = 0; i < n; i++) { let b = null, d = 34; for (const f of R.foes) if (!got.has(f) && !f.out && !f.done) { const l = f.pos.distanceTo(a.pos); if (l < d) { d = l; b = f; } } if (!b) break; got.add(b); const P = a.pos.clone(), Q = b.pos; R.el.bolt(() => P, () => Q, 0.45, 1.2); this.strike(b, k, 0.8, { sky: true }); a = b; } }
+
   // слабый удар рукой: короткий плеск рядом с доской
   jab() {
     if (!this.usable() || this.jabT > 0) return false; this.init(); const g = this.g, R = g.race, me = R.me; this.dress(me.pow.el); this.jabT = 0.6; g.kit.act('throwP', 0.3); g.audio.splash(0.35);
@@ -162,7 +203,7 @@ export class Bend {
       const me = R.me;
       if (!this.usable() || me.ch !== a.ch || g.aim.on) { if (me && me.ch === a.ch) R.chg.end(me); this.close(); this.burst(this.hand.P[0].clone().add(me.pos), 30, 5); this.hand.busy = false; this.hand.m.visible = false; }
       else {
-        a.t += dt; a.still += dt; if (a.still > 0.24 && a.stroke.length > 4) { const L = a.stroke[a.stroke.length - 1]; this.cut(); a.stroke = [L]; }
+        a.t += dt;
         if (me.pow.e > 0.02) { me.pow.e -= DRAIN * dt; a.k = Math.min(1, a.k + dt / LV[2]); }
         const lv = a.k >= 1 ? 3 : a.k >= LV[1] / LV[2] ? 2 : 1; if (lv !== a.lv) { a.lv = lv; g.audio.ring(); g.kick = Math.max(g.kick || 0, 0.2 * lv); } me.ch.k = a.k; me.ch.hx = clamp((a.cur.x - a.o.x) * 3.2, -1, 1); me.ch.hy = clamp((a.cur.y - a.o.y) * 3.2, -1, 1);
         // рука ведёт воду в плоскости экрана вокруг героя
@@ -173,7 +214,7 @@ export class Bend {
         this.hand.rise(goal, V3(-2.5 - a.lv, -0.5, 2 + Math.sin(g.t * 1.7) * 1.5), palm, a.lv, g.t, dt); this.show(this.hand, me.pos, 0.14 + 0.14 * a.lv + 0.1 * a.k, g.t);
         if (this.el === 'bolt' && R0() < dt * 14) { const P0 = palm.clone().add(me.pos), P1 = this.hand.P[(R0() * 20) | 0].clone().add(me.pos); R.el.bolt(() => P0, () => P1, 0.1, 0.45 + 0.2 * a.lv); }
         for (let i = 0; i < dt * 26 * a.lv; i++) { const q = this.hand.P[(R0() * N) | 0]; g.scn.spray(me.pos.x + q.x + R1() * 0.6, me.pos.y + q.y + R1() * 0.6, me.pos.z + q.z + R1() * 0.6, me.V + R1() * 3, R1() * 3, CZ + R1() * 3, 0.06 + R0() * 0.1, 0.5, this.S.spray, 0.8, 7, 0); }
-        const list = this.list(); this.tag.innerHTML = `${list.map((f) => this.S.names[f]).join(' → ')} · ${'I'.repeat(a.lv)}<br><small style="opacity:.75">ЛКМ выпустить · отпусти ПКМ, чтобы отменить</small>`;
+        const list = this.list(); this.tag.innerHTML = `${list.map((f) => this.S.names[f]).join(' → ')} · ${'I'.repeat(a.lv)}<br><small style="opacity:.75">отпусти — полетит по линии</small>`;
         g.tk9 = Math.min(g.tk9 ?? 1, 0.72); this.draw(a, list);
         const q = this.fl; if (q) { const L = a.stroke[a.stroke.length - 1], d = this.last9 ? Math.hypot(L.x - this.last9.x, L.y - this.last9.y) / dt : 0; this.last9 = L; q.v += (Math.min(1, d * 0.7) - q.v) * Math.min(1, dt * 9); const T = g.audio.ctx.currentTime; q.F.Q.value = this.S.q; q.F.frequency.setTargetAtTime(this.S.f + 260 * a.lv + 1500 * q.v, T, 0.05); q.G.gain.setTargetAtTime(0.06 + 0.07 * a.k + 0.22 * q.v, T, 0.05); }
       }
@@ -218,7 +259,9 @@ export class Bend {
         return false;
       };
     }
-    // струя, вихрь и глыба летят из руки
+    if (e.f === 'jet') return this.path(e);
+    if (e.tg && e.tg.w && e.f !== 'rise') this.sweep(frame(e.tg.w, e.tg.x, e.tg.v, this.F).P.clone(), 9);
+    // вихрь и глыба летят из руки
     const q = this.take(); if (q) { q.busy = true; q.P.forEach((p, i) => p.copy(e.from[i])); }
     const done = () => { if (q) { q.busy = false; q.m.visible = false; } };
     const P0 = me.pos.clone(), O = e.from[0].clone().add(P0), T = (e.f === 'mass' ? 0.95 : 0.5) * this.S.T; let x = tg.x, hitAt = 0; const at = V3(), got = new Set();
