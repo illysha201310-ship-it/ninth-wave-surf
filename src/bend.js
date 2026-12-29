@@ -84,7 +84,7 @@ const segD = (p, a, b) => { const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, t
 export { VS, FS };
 export class Bend {
   bal = 1;
-  constructor(g) { this.g = g; this.v9 = V3(); this.on = null; this.fx = []; this.F = newFrame(); this.nx = 0; this.ny = 0; this.sn = 0; this.stat = { cast: 0, hit: 0 }; g.race.bus.on('go', () => setTimeout(() => { if (this.usable()) g.ui.toast(STYLE[g.race.me.pow.el].hint + ': зажми кнопку мыши, нарисуй путь и отпусти'); }, 1800)); }
+  constructor(g) { this.g = g; this.v9 = V3(); this.on = null; this.fx = []; this.F = newFrame(); this.nx = 0; this.ny = 0; this.sn = 0; this.stat = { cast: 0, hit: 0 }; g.race.bus.on('go', () => setTimeout(() => { if (this.usable() && !(this.teach && !this.teach.taught)) g.ui.toast(STYLE[g.race.me.pow.el].hint + ': зажми кнопку мыши, нарисуй путь и отпусти'); }, 1800)); }
   init() {
     if (this.hand) return; const uT = { value: 0 }, W = STYLE.water, col = this.col = { c1: { value: W.c1.clone() }, c2: { value: W.c2.clone() }, c3: { value: W.c3.clone() } }; this.mats = []; const S9 = this.g.scn.U, mk = (fs) => ({ uT, make: (u) => this.mats[this.mats.push(new THREE.ShaderMaterial({ uniforms: Object.assign(u, col, { uN: S9.uN, uFoam: S9.uFoam, uDeep: S9.uDeep, uMid: S9.uMid, uGlowC: S9.uGlowC, uBio: S9.uBio, uPl: S9.uPl }), vertexShader: VS, fragmentShader: fs, transparent: true, depthWrite: false, side: THREE.DoubleSide })) - 1] });
     this.uT = uT; const ms = mk(FS); this.pool = Array.from({ length: 6 }, () => new Serpent(this.g.scene, ms)); this.hand = this.pool[0]; this.hand.thin = true;

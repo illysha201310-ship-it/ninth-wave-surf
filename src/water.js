@@ -3,6 +3,7 @@ import { GLOW_DECL, GLOW_GLSL } from './glow.js';
 import * as THREE from '../vendor/three.module.js';
 import { FIELD_GLSL } from './field.js';
 import { GLSL_SEA, GLSL_WAVE, GLSL_HM, MAXS, VF, VL, DN, DS } from './wave.js';
+import { GLSL_CREST } from './crest.js';
 import { GLSL_SS, GLSL_SKY, GLSL_CAUS, GLSL_COMET, GLSL_SHD, lin } from './env.js';
 
 export const SLOTS = 5, PN = 7;
@@ -99,13 +100,20 @@ void main(){
   float big=texture2D(uN,ql*vec2(.006,.004)).r-.5;
   float amt=up*(.20+.03*vSt+.06*vHo)+up*big*.24+vLp*(.22+.5*vHo)+vBk*.42-uBio*.04-uPl*.03; float thr=1.10-amt,wd=.11+fwidth(val)*1.2; float foam=ss(thr-wd,thr+wd,val)*(.55+.45*nearF)*ss(.0,.04,up+vLp+vBk)*mix(1.,.30+.70*ss(.10,.60,web),up*vSt);
   foam=max(foam,vLp*vHo*ss(.25,.75,c.r+vLp*.45));
+  float core9=0.;
+  #ifdef HERO
+  // ломающийся гребень: пена стекает со стены языками, гуще там, где вал рушится
+  { float sm9=(1.-ss(.02,.3,vHo))*ss(.04,.34,vSt)*step(.18,up); /* ниже этой полосы пены не бывает: текстуры там не читаем */ float pk=sm9>.01?crestP(vP.x,uT,uP1):0.; if(sm9>.01&&1.-up<.20+.75*pk){ float n1=texture2D(uN,vec2(vP.x*.017,.31+uT*.008)).r,n2=texture2D(uN,vec2(vP.x*.071+.4,.62+uT*.017)).r;
+    float L=.035+(.10+.50*pk)*ss(.30,.66,n1*.55+n2*.45),q9=(1.-up)/L,b9=texture2D(uN,vec2(vP.x*.085,vQ.y*.034)).g*.42+texture2D(uN,vec2(vP.x*.33,vQ.y*.14)).g*.33+texture2D(uN,vec2(vP.x*1.05,vQ.y*.46)).g*.25,h9=ss(.36,.56,texture2D(uN,vec2(vP.x*.62+nn.x*.02,vQ.y*.27)).g*.65+texture2D(uN,vec2(vP.x*.21,vQ.y*.09)).r*.35);
+    float e9=q9+(b9-.45)*2.,cf=ss(.86,.46,e9)*mix(h9,1.,ss(.5,.12,q9)*pk); foam=max(foam,cf*sm9*(.42+.58*pk)*(1.-.35*uNight)); core9=ss(.42,.05,e9)*sm9*pk*(.35+.65*h9)*(1.-.5*uNight); } }
+  #endif
   // кружево пены, как на большой воде: рваная сеть у подошвы, в ложбинах и языками вверх по стене
   if(uLace>.01){ float l1=texture2D(uN,ql*vec2(.030,.022)+nl*.02).g,l2=texture2D(uN,ql*vec2(.085,.060)-nl*.015+vec2(.0,uT*.006)).g,cell=abs(l1-.5)+abs(l2-.5)*.8,net=1.-ss(.035,.035+.10+fwidth(cell),cell),lp9=ss(.42,.62,texture2D(uN,ql*vec2(.0085,.0062)).r+(1.-up)*.06-ss(.05,.55,up)*.16); foam=max(foam,net*lp9*uLace*.26*(1.-uNight*.75)*ss(.03,.20,up)*(1.-.55*ss(.35,.9,up))*(1.-vK)); }
   // пена открытой воды: барашки в шторм и кружево у берега
   { float w1=texture2D(uN,q*.11+nn*.03).g,w2=texture2D(uN,q2*.043-uT*.003).g,cap=ss(1.02-uStorm*.30,1.22-uStorm*.26,w1*.6+w2*.6+(a.r-.5)*.8+min(vP.y-.4,1.6)*.16*uStorm)*.8; float rn=.5+.5*sin(dep*3.4+uT*.85+a.r*11.),lace=ss(.80,1.06,w1*.62+texture2D(uN,q*.45+nn*.05).g*.42+rn*.22),sh=1.-ss(.15,1.3,dep); foam=max(foam,(1.-up)*max(cap*(1.-ss(.0,.22,up))*step(.01,uStorm+max(uChop-1.1,0.)),sh*lace*.26+(1.-ss(.02,.20,dep+(w1-.5)*.12))*.8)); }
   float mt=ss(.15,.95,a.r*.5+b.r*.45+c.r*.35-.12); vec3 fc=uFoam*mix(.84+.16*df,.55+.8*b.r,uBio)*mix(1.,.45,uNight*(1.-uBio)),mound=uFoam*mix(mix(.60,1.04,mt)*(.86+.16*df),mt*mt*1.1,uBio)*mix(1.,.45,uNight*(1.-uBio));
   { vec3 lt=min(colr*1.22+uFoam*.10,vec3(1.35)); fc=max(fc,lt); mound=max(mound,lt*(.92+.14*mt)); } // пена всегда светлее воды под ней: ночью на светящемся вале она была тёмными кляксами
-  colr=mix(colr,fc,clamp(foam,0.,1.)*.9); colr=mix(colr,mound,clamp(vK,0.,1.));
+  colr=mix(colr,fc,clamp(foam,0.,1.)*.9); colr=mix(colr,mound,clamp(max(vK,core9*.9),0.,1.));
   float rd=length(vP-uRider); colr+=uBio*uFoam*exp(-rd*.45)*(.25+.8*web2);
   if(uPl>.01){ // планктон: вспыхивает там, где воду тронули
     vec3 pc=mix(vec3(.04,.62,1.),vec3(.25,1.,.85),b.r); float sp=pow(d.r*c.g,7.)*(.5+.5*sin(uT*4.+d.b*60.));
@@ -178,7 +186,7 @@ export function createWater(scene, U) {
   const dmA = new Float32Array(DN * SLOTS * 4); for (let i = 0; i < DN * SLOTS; i++) dmA.set([1, -1, 0, 0], i * 4); const dm = new THREE.DataTexture(dmA, DN, SLOTS, THREE.RGBAFormat, THREE.FloatType); dm.needsUpdate = true; const DM = val(dm), FL = val(null);
   const heroes = Array.from({ length: SLOTS }, (_, i) => {
     const u = { ...U, uH0: val(6), uCurl: val(0), uHol: val(1), uTl: val(18), uXp: val(0), uL: val(700), uGrow: val(0), uBrk: val(0), uAmp: val(1), uWs: val(1.5), uWb: val(2.5), uTr: val(18), uZ: val(0), uEf: val(50), uEb: val(50), uP1: val(0), uBend: val(v4()), uShf: val([0, 1, 2].map(() => new THREE.Vector3())), uSeg: val(new THREE.Vector2(0, -1)), uFlo: val(0), uPa: val(Array.from({ length: PN }, v4)), uPb: val(Array.from({ length: PN }, v4)), uTubes: val(Array.from({ length: MAXS }, v2)), uRamps: val(Array.from({ length: MAXS }, v2)), uDM: DM, uDx: val(new THREE.Vector3(-512, DS, 0)), uRow: val(i), uLn: val(-1), uFl: FL };
-    const m = new THREE.Mesh(i ? gLo : gHi, new THREE.ShaderMaterial({ defines: { HERO: 1 }, uniforms: u, side: THREE.DoubleSide, vertexShader: HERO_VERT, fragmentShader: GLSL_SS + `uniform float uChop,uLn,uWb;uniform sampler2D uFl;uniform vec2 uSeg;uniform vec4 uPa[${PN}],uPb[${PN}];` + FRAG }));
+    const m = new THREE.Mesh(i ? gLo : gHi, new THREE.ShaderMaterial({ defines: { HERO: 1 }, uniforms: u, side: THREE.DoubleSide, vertexShader: HERO_VERT, fragmentShader: GLSL_SS + `uniform float uChop,uLn,uWb,uP1;${GLSL_CREST}uniform sampler2D uFl;uniform vec2 uSeg;uniform vec4 uPa[${PN}],uPb[${PN}];` + FRAG }));
     m.frustumCulled = false; m.visible = false; m.layers.set(1); scene.add(m); return { m, u };
   });
   const OU = { ...U, uB: val(Array.from({ length: SLOTS }, v4)), uBb: val(Array.from({ length: SLOTS }, v4)), uBe: val(Array.from({ length: SLOTS }, v4)), uBs: val(Array.from({ length: SLOTS * 3 }, () => new THREE.Vector3())), uO: val(Array.from({ length: SLOTS }, v4)), uOb: val(Array.from({ length: SLOTS }, v4)), uOs: val(Array.from({ length: SLOTS }, () => 1)), uDM: DM, uBd: val(Array.from({ length: SLOTS }, v4)), uC: val(new THREE.Vector2()) };

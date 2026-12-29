@@ -11,8 +11,8 @@ export class Teach {
   hear(e) { if (!this.on) return; const want = STEPS[this.i][0]; if (want === 'two' ? e.pair : e.list.includes(want)) { this.g.audio.ring(); this.g.ui.toast('Есть! ' + STEPS[this.i][2]); this.seen++; if (++this.i >= STEPS.length) this.done(); else this.paint(); } }
   done() { this.on = false; if (this.box) this.box.style.display = 'none'; try { localStorage.setItem('taught9', '1'); } catch {} }
   paint() {
-    if (!this.box) { const d = (this.box = document.createElement('div')); d.style.cssText = 'position:fixed;left:50%;bottom:84px;transform:translateX(-50%);min-width:300px;max-width:86vw;padding:9px 20px;border-radius:16px;background:rgba(4,22,42,.82);border:2px solid #6ff0ff;color:#fff;font:700 16px/1.35 system-ui;text-align:center;pointer-events:none;z-index:8'; document.body.appendChild(d); }
-    const [, how, why, ic] = STEPS[this.i]; this.box.style.display = ''; this.box.innerHTML = `<small style="color:#6ff0ff">ОБУЧЕНИЕ ${this.i + 1} из ${STEPS.length} · Enter — пропустить</small><div style="font-size:30px;color:#6ff0ff">${ic}</div>${how}<br><span style="font-weight:400;opacity:.8">${why}</span>`;
+    if (!this.box) { const d = (this.box = document.createElement('div')); d.id = 'teach9'; document.body.appendChild(d); }
+    const [, how, why, ic] = STEPS[this.i]; this.box.style.display = ''; this.box.innerHTML = `<i>${ic}</i><p><small>Урок ${this.i + 1} из ${STEPS.length}</small><b>${document.body.classList.contains('touch') ? how.replace('веди мышь', 'веди палец').replace(/мышью/g, 'пальцем').replace(/мышь/g, 'палец') : how}</b><span>${why}</span>${document.body.classList.contains('touch') ? '' : '<small>Enter: пропустить</small>'}</p>`;
   }
   // пока учим: вода в руках не кончается
   step() {

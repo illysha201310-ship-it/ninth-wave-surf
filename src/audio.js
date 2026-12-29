@@ -28,8 +28,8 @@ export class Audio {
   update(dt, s) {
     if (!this.ctx) return; const t = this.ctx.currentTime, set = (p, v) => p.setTargetAtTime(v, t, 0.12);
     const u = s.under;
-    set(this.roar.G.gain, u ? 0.5 : (0.05 + s.near * 0.42 + (s.ride ? s.big * 0.22 : 0)) * (s.air ? 0.45 : 1)); set(this.roar.F.frequency, u ? 130 : s.tube ? 420 : 200 + s.near * 260 + s.speed * 60);
-    set(this.sub.G.gain, u ? 0.9 : s.near * s.near * 1.1); set(this.hiss.G.gain, u || s.air ? 0.006 : 0.012 + s.near * 0.02 + (s.ride ? s.speed * 0.045 : 0)); set(this.hiss.F.frequency, s.tube ? 1100 : 2600);
+    set(this.roar.G.gain, u ? 0.5 : (0.05 + s.near * 0.42 + (s.ride ? s.big * 0.22 : 0) + (s.brk || 0) * 0.20) * (s.air ? 0.45 : 1)); set(this.roar.F.frequency, u ? 130 : s.tube ? 420 : 200 + s.near * 260 + s.speed * 60);
+    set(this.sub.G.gain, u ? 0.9 : s.near * s.near * 1.1); set(this.hiss.G.gain, u || s.air ? 0.006 : 0.012 + s.near * 0.02 + (s.ride ? s.speed * 0.045 : 0) + (s.brk || 0) * 0.05); set(this.hiss.F.frequency, s.tube ? 1100 : 2600);
     set(this.lap.G.gain, !u && !s.ride ? 0.05 + 0.04 * Math.sin(t * 1.1) * Math.sin(t * 0.37) : 0); set(this.wind.G.gain, s.air ? 0.2 : u ? 0 : 0.012 + s.chop * 0.02);
     set(this.musF.frequency, u ? 260 : s.tube ? 850 : s.air ? 3200 : s.ride ? 9000 : 700); set(this.mus.gain, this.music ? (s.flow ? 0.34 : MOOD[this.mood] ? 0.27 + 0.05 * this.heat : s.ride ? 0.25 : 0.10) : 0);
   }
