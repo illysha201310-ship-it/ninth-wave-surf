@@ -1,7 +1,7 @@
 {
   "name": "Девятый вал",
   "version": "8",
-  "updated": "2026-12-25",
+  "updated": "2026-12-29",
   "engine": "three.js r188 (vendor/), WebGL2",
   "entry": "src/main.js",
   "build": "node build.mjs",
@@ -28,13 +28,18 @@
   "published": "https://illysha201310-ship-it.github.io/ninth-wave-surf/",
   "paidServices": [],
   "memoryFiles": [
+    "CLAUDE.md",
     "PROJECT_CONTEXT.md",
     "PROJECT_STATE.md",
-    "GAME_DESIGN.md",
+    "PROJECT_CONFIG.json",
     "CODE_MAP.md",
     "ARCHITECTURE_DECISIONS.md",
     "QUALITY_BACKLOG.md",
-    "TECH_DEBT.md"
+    "TECH_DEBT.md",
+    "GAME_DESIGN.md",
+    "ARENA_PLAN.md"
   ],
-  "tests": "bash tools/play/run.sh start"
+  "tests": "bash tools/play/run.sh start",
+  "latestCycle": 17,
+  "latestCommit": "1ba362eb6f11362242b7a4db658c40fe45fe286d"
 }
