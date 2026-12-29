@@ -3,12 +3,12 @@ import { GLOW_DECL, GLOW_GLSL } from './glow.js';
 import * as THREE from '../vendor/three.module.js';
 import { FIELD_GLSL } from './field.js';
 import { GLSL_SEA, GLSL_WAVE, GLSL_HM, MAXS, VF, VL, DN, DS } from './wave.js';
-import { GLSL_SS, GLSL_SKY, GLSL_CAUS, GLSL_COMET, lin } from './env.js';
+import { GLSL_SS, GLSL_SKY, GLSL_CAUS, GLSL_COMET, GLSL_SHD, lin } from './env.js';
 
 export const SLOTS = 5, PN = 7;
 const VARY = 'varying vec3 vP,vNn; varying vec2 vQ; varying float vUp,vK,vHo,vSt,vLp,vBk,vV;';
 const FRAG = /* glsl */`
-uniform sampler2D uN,uSc,uRip; uniform highp sampler2D uSd; uniform vec3 uGlowC,uFoam,uRider; uniform float uT,uBio,uVolc,uH,uLava,uPl,uWeave,uIce,uLace; uniform vec4 uWh,uRipC,uCall; uniform vec2 uRes,uNF,uCallD; uniform float uWhA; ${GLOW_DECL}
+uniform sampler2D uN,uSc,uRip; uniform highp sampler2D uSd; uniform vec3 uGlowC,uFoam,uRider; uniform float uT,uBio,uVolc,uH,uLava,uPl,uWeave,uIce,uLace; uniform vec4 uWh,uRipC,uCall; uniform vec2 uRes,uNF,uCallD; uniform float uWhA,uSsr,uShW; uniform mat4 uPj; ${GLOW_DECL}
 ${VARY}
 ${GLSL_SKY}${GLSL_HM}${GLSL_CAUS}${GLSL_COMET}
 float lz(float d){return uNF.x*uNF.y/(uNF.y-d*(uNF.y-uNF.x));}
@@ -19,6 +19,18 @@ float whale(vec2 p){
   vec2 f=vec2(p.x-3.5+abs(p.y)*.7,abs(p.y)-4.); float fin=1.-smoothstep(.5,1.25,length(f/vec2(1.3,2.6))); return clamp(max(b,max(tail,fin*.8)),0.,1.);
 }
 float thk(vec2 u,float wz,float k){vec2 o=uRes*.85;return (max(lz(texture2D(uSd,u+o).r)-wz,0.)+max(lz(texture2D(uSd,u-o).r)-wz,0.)+max(lz(texture2D(uSd,u+vec2(-o.x,o.y)).r)-wz,0.)+max(lz(texture2D(uSd,u-vec2(-o.x,o.y)).r)-wz,0.))*.25*k;}
+#ifdef OCEAN
+// отражение того, что видно в кадре: острова, статуя, лодки, доски. Луч идёт по снимку сцены, шаг растёт
+vec4 ssr(vec3 P,vec3 R){
+  vec3 o=(viewMatrix*vec4(P,1.)).xyz,d=(viewMatrix*vec4(R,0.)).xyz; float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),t=(.5-o.z*.012)*(1.+.5*j),p=0.;
+  for(int i=0;i<15;i++){ vec3 q=o+d*t; if(q.z>-.2)break; vec4 c=uPj*vec4(q,1.); vec2 s=c.xy/c.w*.5+.5; if(s.x<0.||s.x>1.||s.y>1.||s.y<0.)break; float dz=-q.z-lz(texture2D(uSd,s).r);
+    if(dz>0.&&dz<(t-p)*1.4+.4){ float a=p,b=t; for(int k=0;k<4;k++){ float m=(a+b)*.5; q=o+d*m; c=uPj*vec4(q,1.); s=c.xy/c.w*.5+.5; if(-q.z>lz(texture2D(uSd,s).r))b=m; else a=m; } vec2 e=min(s,1.-s); return vec4(pow(max(min(texture2D(uSc,s).rgb,vec3(3.)),0.),vec3(1./2.2)),ss(0.,.08,min(e.x,e.y))); }
+    p=t; t*=1.55; }
+  return vec4(0.); }
+#endif
+#ifdef HERO
+${GLSL_SHD.replace(/uShK/g, 'uShW').replace('uniform float uShW;', '')}
+#endif
 void main(){
   #ifdef HERO
   if(uSeg.y>uSeg.x&&(vP.x<uSeg.x||vP.x>uSeg.y))discard;
@@ -57,9 +69,16 @@ void main(){
   float back=max(dot(-E,uSunD),0.),thin=ss(.30,1.,up)*(1.-vK)*(.45+.55*vSt);
   colr=mix(colr,uGlowC,clamp(thin*(.26+.46*b.r)*(.60+.75*back),0.,.88)); colr+=uSunC*uGlowC*thin*back*back*.30*(1.-uStorm)*(1.-uNight*.6);
   float df=max(dot(N,uSunD),0.); colr*=mix(1.,.80+.28*df,max(up,.35));
-  float fr=.022+.86*pow(1.-ne,5.); vec3 R=reflect(-E,N); R.y=abs(R.y); vec3 rf=sky(R); if(uNight>.35)rf+=comets(toW(R))*uNight*(1.-uStorm); colr=mix(colr,rf,clamp(fr,0.,.86)*(1.-.5*vHo*step(.01,up)));
+  float fr=.022+.86*pow(1.-ne,5.); vec3 R=reflect(-E,N); R.y=abs(R.y); vec3 rf=sky(R);
+  #ifdef OCEAN
+  if(uSsr>.5&&fr>.05){ vec3 R2=reflect(-E,normalize(mix(N0,N,.38))); R2.y=max(abs(R2.y),.015); vec4 sr=ssr(vP,R2); rf=mix(rf,haze(sr.rgb,E,dist*.5),sr.a); }
+  #endif
+  if(uNight>.35)rf+=comets(toW(R))*uNight*(1.-uStorm); colr=mix(colr,rf,clamp(fr,0.,.86)*(1.-.5*vHo*step(.01,up)));
   float gl=mix(520.,90.,ss(20.,600.,dist)); vec3 Hh=normalize(uSunD+E); float cl=dome(uSunD).a;
   colr+=.35*uSunC*pow(max(dot(N,Hh),0.),gl)*mix(mix(1.7,.62,ss(.05,.4,up)),.55,ss(20.,600.,dist))*(.25+.75*cl)*mix(1.,.35+1.1*c.r,ss(.05,.4,up))*(1.-uStorm*.85)*(1.-uNight*.35);
+  #ifdef HERO
+  if(uShW>.01){ float sf=length(vP-uRider); if(sf<6.5){ float sh9=mix(1.,shd(vP+N0*.06),1.-ss(1.6,6.5,sf)); colr*=mix(vec3(.48,.58,.68),vec3(1.),sh9); } }
+  #endif
   // стена течёт: вода поднимается по ней струями, у подошвы темнее, у губы просвечивает
   if(up>.01){ float fy=vQ.y-uT*(1.8+2.2*up),nrw=exp(-dist*.012),X=vP.x+(texture2D(uN,vec2(vP.x*.013,fy*.021)).r-.5)*16.+vQ.y*.30; float s1=texture2D(uN,vec2(X*.075,fy*.030)).r-.5,s2=texture2D(uN,vec2(X*.24+.3,fy*.085)).r-.5,s3=texture2D(uN,vec2(X*.80+.6,fy*.24)).r-.5; float st=(s1*1.15+s2*.85*nrw+s3*.5*nrw*nrw)*ss(.02,.30,up)*(1.-vK);
     colr*=1.+st*(.26+.24*up); colr=mix(colr,uGlowC*1.02,clamp(ss(.10,.50,st)*(.04+.50*up*up)*(.6+.6*back),0.,.5)); colr=mix(colr,uDeep*.80,ss(.12,.45,-st)*.30*(1.-up)); colr*=1.-.17*ss(.01,.09,up)*(1.-ss(.10,.34,up)); colr+=uSunC*pow(max(dot(normalize(N+T*(s2*.9+s3*.5)),Hh),0.),120.)*.22*nrw*(1.-uStorm*.8)*(1.-uNight*.4); }

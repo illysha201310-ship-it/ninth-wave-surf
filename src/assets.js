@@ -23,7 +23,7 @@ export async function image(k) { // картинка для земли: a/имя
   await again(() => script(k)); const d = bytes(window.__A[k]), b = new Blob([d], { type: d[0] === 0x52 ? 'image/webp' : 'image/jpeg' }); delete window.__A[k]; return createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
 }
 
-const NEED = ['uTop', 'uHor', 'uSunC', 'uSunD', 'uDeep', 'uMid', 'uNight', 'uStorm', 'uFlash', 'uFog', 'uUnder', 'uDk', 'uFr', 'uDA', 'uDB', 'uN', 'uT', 'uPl'];
+const NEED = ['uTop', 'uHor', 'uSunC', 'uSunD', 'uDeep', 'uMid', 'uNight', 'uStorm', 'uFlash', 'uFog', 'uMist', 'uUnder', 'uDk', 'uFr', 'uDA', 'uDB', 'uN', 'uT', 'uPl'];
 let UU = null; export const setU = (U) => { UU = U; };
 // из материала GLB делаем игровой. move: ветер, thin: просвет листа, skin: мягкая кожа, wet: 0..1, paint: своё
 export function pbr(src, { move = '', thin = 0, skin = 0, wet = 0, paint = '', far = 0, tint = 0, rough = null, env = 1, glow = '', hero = 0 } = {}) {

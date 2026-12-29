@@ -11,7 +11,7 @@ export const GLSL_SS = 'float ss(float a,float b,float x){float t=clamp((x-a)/(b
 // тень солнца или луны: карта рисуется вокруг героя, дальше её края тени нет
 export const GLSL_SHD = `uniform highp sampler2DShadow uSh;uniform mat4 uShM;uniform float uShK;float shd(vec3 p){if(uShK<.01)return 1.;vec3 q=(uShM*vec4(p,1.)).xyz;vec2 e=abs(q.xy-.5);float f=max(e.x,e.y);if(f>.499||q.z>1.)return 1.;q.z-=.0009;const float o=1.6/2048.;float s=texture(uSh,q)*.28+.18*(texture(uSh,q+vec3(o,o*.4,0.))+texture(uSh,q+vec3(-o*.4,o,0.))+texture(uSh,q+vec3(-o,-o*.4,0.))+texture(uSh,q+vec3(o*.4,-o,0.)));return mix(1.,s,.88*uShK*(1.-smoothstep(.36,.49,f)));}`;
 export const GLSL_SKY = /* glsl */`
-uniform vec3 uTop,uHor,uSunC,uSunD,uDeep,uMid; uniform float uNight,uStorm,uFlash,uFog,uUnder,uDk; uniform vec4 uFr; uniform sampler2D uDA,uDB;
+uniform vec3 uTop,uHor,uSunC,uSunD,uDeep,uMid; uniform float uNight,uStorm,uFlash,uFog,uUnder,uDk,uMist; uniform vec4 uFr; uniform sampler2D uDA,uDB;
 vec3 toW(vec3 d){return vec3(uFr.x*d.x-uFr.y*d.z,d.y,uFr.y*d.x+uFr.x*d.z);}
 vec2 toW(vec2 p){return vec2(uFr.x*p.x-uFr.y*p.y+uFr.z,uFr.y*p.x+uFr.x*p.y+uFr.w);}
 vec3 skyCol(vec3 d){
@@ -24,7 +24,8 @@ vec3 sky(vec3 d){d.y=max(d.y,.004);vec4 c=dome(normalize(d));return skyCol(d)*c.
 vec3 abyss(vec3 d){float y=d.y*.5+.5,k=exp(min(cameraPosition.y,0.)*.028);return mix(uDeep*.42,mix(mix(uDeep,uMid,.52)*.94,uMid*1.25,ss(.5,1.,y)),ss(.12,.52,y))*(.35+.65*k);}
 vec3 haze(vec3 c,vec3 E,float dist){ // E: от точки к камере
   if(uUnder>.5){float py=cameraPosition.y-E.y*dist,cy=min(cameraPosition.y-1.2,-.3),dw=py>1.2?dist*clamp(cy/min(cy-py+1.2,-.01),0.,1.):dist;return c*exp(-dw*vec3(.027,.013,.010))+abyss(-E)*(1.-exp(-dw*.023));}
-  return mix(c,skyCol(normalize(vec3(-E.x,.02,-E.z))),1.-exp(-pow(dist*uFog,1.35)));
+  float y0=max(cameraPosition.y,0.)/9.,y1=max(cameraPosition.y-E.y*dist,0.)/9.,dy=y1-y0,m9=abs(dy)<.01?exp(-y0):(exp(-y0)-exp(-y1))/dy; // дымка лежит у самой воды и тает к девяти метрам
+  return mix(c,skyCol(normalize(vec3(-E.x,.02,-E.z))),1.-exp(-pow(dist*uFog,1.35)-min(dist,900.)*uMist*m9));
 }`;
 // ночное небо: две кометы с хвостами, падающие звёзды. w: направление в мире. Нужны uN и uT
 export const GLSL_COMET = /* glsl */`

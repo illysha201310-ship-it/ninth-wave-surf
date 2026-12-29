@@ -1,0 +1,3 @@
+// остров на рассвете и ночью, под водой: отражения, дымка, лучи
+var D = D9, g = G9, L = [], w = (t) => new Promise((r) => setTimeout(r, t)); D.hold = true; var c = D.save.career; c.on = true; c.tut = 6; c.els = ['water']; c.el = 'water'; D.save.world.met = true; D.menu(); await w(600); document.querySelector('#go').click(); await w(2000); var E = D.scn.env, st = (n) => { for (var k = 0; k < n; k++) g.step(1 / 60, { steer: 0 }); };
+for (var q of [['dawn', 6.4, 0, -246, -1.57], ['dusk', 17.9, 0, -240, -1.57], ['night', 23, 0, -250, 1.57]]) { E.setTime(q[1]); E.set('clear', true); E.next = 1e9; D.put(q[2], q[3], q[4]); st(60); D.draw(); D.draw(); shot9('u_' + q[0]); L.push(q[0] + ' дымка ' + D.scn.U.uMist.value.toFixed(5)); } L.push(errs9); L;

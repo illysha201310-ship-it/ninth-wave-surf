@@ -53,7 +53,7 @@ let renderer;
 try { renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); } catch { document.body.innerHTML = '<p style="padding:40px;font:20px sans-serif;color:#fff">Браузер не дал включить 3D (WebGL). Включи аппаратное ускорение в настройках браузера и обнови страницу.</p>'; throw new Error('no webgl'); }
 $('#stage').append(renderer.domElement);
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(65, 1, 0.15, 5200), scn = createScenery(scene), post = createPost(renderer, scn.U), audio = new Audio();
-const pxTop = Math.min(devicePixelRatio || 1, 1.6); let pxLow = Math.min(0.8, pxTop), px = pxTop, weak = false;
+const pxTop = Math.min(devicePixelRatio || 1, 1.6); let pxLow = Math.min(0.8, pxTop), px = pxTop, weak = false, upN = 0;
 function resize() {
   const w = innerWidth, h = innerHeight; renderer.setPixelRatio(px); renderer.setSize(w, h); cam.aspect = w / h; scn.setPx(h * px * 0.9); post.size(Math.round(w * px), Math.round(h * px));
   shift();
@@ -293,6 +293,8 @@ function firstDraw() {
   const lod = []; scene.traverse((o) => { if (o.userData.lod && o.children[0]) lod.push(o); }); const seen = new Set(); for (const o of lod) { const q = o.userData.lod[0], m = o.children[0]; if (seen.has(q)) continue; seen.add(q); const w = [m.geometry, o.visible, m.frustumCulled]; m.geometry = q; o.visible = true; m.frustumCulled = false; draw(); m.geometry = w[0]; o.visible = w[1]; m.frustumCulled = w[2]; }
   draw();
 }
+// стекло камеры: капли после нырка и в грозу, смаз краёв на большой скорости
+let wetU = false; function lens(dt) { const U = scn.U, r = game.r, un = U.uUnder.value > 0.5, play = screen === 'play', low9 = weak || game.calm; if (wetU && !un && play) U.uWet.value = 1; wetU = un; const rest = play && !low9 ? 0.3 * U.uStorm.value : 0; U.uWet.value = low9 ? 0 : Math.max(rest, U.uWet.value - dt * 0.34); const want = play && !low9 && !un && (r.state === 'water' || r.state === 'air') && game.base ? Math.max(0, Math.min(1, (r.V / game.base - 1.02) * 2.2)) : 0; U.uSp.value += (want - U.uSp.value) * (1 - Math.exp(-dt * 4)); }
 let chill = 0; // через сколько кадров после старта гонки готовить шейдеры: лампы пляжа к этому времени погасли
 function loop(now) {
   requestAnimationFrame(loop); const rawDt = Math.max(0, now - last); last = now; if (paused || window.__dbg.hold) return;
@@ -300,9 +302,9 @@ function loop(now) {
   const real = Math.min(0.05, rawDt / 1000); sdt += (real - sdt) * (Math.abs(real - sdt) > 0.012 ? 0.5 : 0.12); const dt = sdt;
   if (screen === 'play') { if (card) { card -= real; $('#fact').style.setProperty('--f', Math.max(0, card / 7.5)); if (card <= 0) { card = 0.01; dropCard(); } return; } game.step(dt, input()); wh.step(dt); if (pend) { const q = pend; pend = null; endRace(q); } else if (screen === 'play') hud(dt); }
   else { game.step(dt, { steer: 0 }); if (screen === 'menu') { if (game.beach.running) { const t = game.beach.runT(); $('#fade').style.opacity = Math.max(0, Math.min(1, (t - 2.1) / 0.35)); if (t > 2.5) { launch(); $('#fade').style.opacity = 0; draw(); return; } } } const k = panel || screen === 'end' || club.view === 'res' ? 1 : 0; if (Math.abs(shK - k) > 0.001) { shK += (k - shK) * (1 - Math.exp(-7 * dt)); if (Math.abs(shK - k) < 0.004) shK = k; shift(); } }
-  draw(); if (screen === 'play') game.clips.frame(rawDt / 1000); if (chill && --chill === 0) { try { warm(); firstDraw(); } finally { $('#fade').style.opacity = 0; last = performance.now(); } }
+  lens(dt); draw(); if (screen === 'play') game.clips.frame(rawDt / 1000); if (chill && --chill === 0) { try { warm(); firstDraw(); } finally { $('#fade').style.opacity = 0; last = performance.now(); } }
   // чёткость подстраивается под видеокарту, но никогда не падает ниже честного пикселя
-  if (rawDt < 200) { avg = avg * 0.96 + rawDt * 0.04; slowT = avg > 21 ? slowT + dt : 0; if (slowT > 1.5 && !weak && px <= Math.max(pxLow, pxTop * 0.88)) { weak = true; pxLow = Math.min(0.62, pxLow); post.low(true); scn.sun.shadow.mapSize.set(1024, 1024); if (scn.sun.shadow.map) { scn.sun.shadow.map.dispose(); scn.sun.shadow.map = null; } slowT = 0; avg = 17; resize(); } /* слабая карта: дешевле сглаживание и тень, потом чёткость */ if (slowT > 1.5 && px > pxLow) { px = Math.max(pxLow, px * 0.86); slowT = 0; avg = 17; resize(); } }
+  if (rawDt < 200) { avg = avg * 0.96 + rawDt * 0.04; slowT = avg > 21 ? slowT + dt : 0; if (slowT > 1.5 && !weak && px <= Math.max(pxLow, pxTop * 0.88)) { weak = true; scn.U.uSsr.value = 0; pxLow = Math.min(0.62, pxLow); post.low(true); scn.sun.shadow.mapSize.set(1024, 1024); if (scn.sun.shadow.map) { scn.sun.shadow.map.dispose(); scn.sun.shadow.map = null; } slowT = 0; avg = 17; resize(); } /* слабая карта: дешевле сглаживание и тень, потом чёткость */ if (slowT > 1.5 && px > pxLow) { px = Math.max(pxLow, px * 0.86); slowT = 0; avg = 17; resize(); if (upN) upN = 9; } /* карта освободилась: возвращаем чёткость, но если снова тяжело, больше не пробуем */ fastT = avg < 17.6 && px < pxTop ? fastT + dt : 0; if (fastT > 12 && upN < 4) { fastT = 0; upN++; px = Math.min(pxTop, px * 1.12); resize(); } }
 }
 $('#jet').onclick = () => game.lineupGo();
 addEventListener('resize', resize); document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play' && !paused) pause(true); });
