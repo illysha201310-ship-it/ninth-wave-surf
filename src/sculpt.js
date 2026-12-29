@@ -17,29 +17,34 @@ const lin = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; }
 
 // paint: [[тело или функция, цвет, мягкость края], ...]
 export const SC = { key: null, store: {} };
-export function sculpt(list, base, paint = [], cell = 0.0095) { const key = SC.key; SC.key = null; const S = (key && SC.store[key]) || shape(list, cell); if (key) SC.store[key] = S; return colour(S, base, paint); }
-function shape(list, cell) {
+export function sculpt(list, base, paint = [], cell = 0.0095) { const key = SC.key; SC.key = null; const S = (key && SC.store[key]) || all(shape(list, cell)); if (key) SC.store[key] = S; return colour(S, base, paint); }
+// то же самое порциями по несколько миллисекунд: большие тела лепятся прямо во время игры и не дают рывка
+const all = (g) => { let r; do r = g.next(); while (!r.done); return r.value; };
+export const PACE = { ms: 6 }; // игрок уже ждёт у двери: куски крупнее
+export const slices = async (g, ms = 6) => { for (;;) { const t = performance.now(); let r; do r = g.next(); while (!r.done && performance.now() - t < Math.max(ms, PACE.ms)); if (r.done) return r.value; await new Promise((q) => setTimeout(q, 6)); } };
+export const sculptA = async (list, base, paint = [], cell = 0.0095) => colour(await slices(shape(list, cell)), base, paint);
+function* shape(list, cell) {
   const P = list.flat(), F = field(list), lo = [1e3, 1e3, 1e3], hi = [-1e3, -1e3, -1e3];
   for (const p of P) if (p.bb && !p.cut && !p.and) for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], p.bb[i]); hi[i] = Math.max(hi[i], p.bb[i + 3]); }
   for (let i = 0; i < 3; i++) { lo[i] -= cell * 3; hi[i] += cell * 3; }
   const B = 5, n = [0, 1, 2].map((i) => Math.ceil((hi[i] - lo[i]) / cell / B) * B + 1), [nx, ny, nz] = n, A = nx * ny, G = new Float32Array(A * nz).fill(NaN), diag = cell * B * 0.87 * 1.7;
   const bl = new Map(), bk = (i, j, k) => ((k / B | 0) * 4096 + (j / B | 0)) * 4096 + (i / B | 0), F0 = F; let FB;
-  for (let k = 0; k < nz - 1; k += B) for (let j = 0; j < ny - 1; j += B) for (let i = 0; i < nx - 1; i += B) {
+  for (let k = 0; k < nz - 1; k += B) for (let j = 0; j < ny - 1; j += B) { yield; for (let i = 0; i < nx - 1; i += B) {
     const m = B / 2, d = F0(lo[0] + (i + m) * cell, lo[1] + (j + m) * cell, lo[2] + (k + m) * cell), far = Math.abs(d) > diag; if (!far) { FB = field([near(P, lo[0] + (i + m) * cell, lo[1] + (j + m) * cell, lo[2] + (k + m) * cell, diag)]); bl.set(bk(i, j, k), FB); }
     for (let c = 0; c <= B; c++) for (let b = 0; b <= B; b++) for (let a = 0; a <= B; a++) { const q = (k + c) * A + (j + b) * nx + i + a; if (far) { if (G[q] !== G[q]) G[q] = d; } else if (G[q] !== G[q] || Math.abs(G[q]) > diag) G[q] = FB(lo[0] + (i + a) * cell, lo[1] + (j + b) * cell, lo[2] + (k + c) * cell); }
-  }
+  } }
   const id = new Int32Array(A * nz).fill(-1), pos = [], own = [], idx = [], co = [0, 1, nx, nx + 1, A, A + 1, A + nx, A + nx + 1], E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
-  for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+  for (let k = 0; k < nz - 1; k++) { yield; for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
     const q = k * A + j * nx + i; let m = 0; for (let c = 0; c < 8; c++) if (G[q + co[c]] < 0) m |= 1 << c; if (!m || m === 255) continue; let x = 0, y = 0, z = 0, t = 0;
     for (const [a, b] of E) { const va = G[q + co[a]], vb = G[q + co[b]]; if ((va < 0) === (vb < 0)) continue; const h = va / (va - vb); x += (a & 1) + h * ((b & 1) - (a & 1)); y += ((a >> 1) & 1) + h * (((b >> 1) & 1) - ((a >> 1) & 1)); z += (a >> 2) + h * ((b >> 2) - (a >> 2)); t++; }
     id[q] = pos.length / 3; own.push(bl.get(bk(i, j, k)) || F0); pos.push(lo[0] + (i + x / t) * cell, lo[1] + (j + y / t) * cell, lo[2] + (k + z / t) * cell);
-  }
+  } }
   const quad = (a, b, c, d, s) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; s ? idx.push(a, b, c, a, c, d) : idx.push(a, c, b, a, d, c); };
-  for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const q = k * A + j * nx + i, s = G[q] < 0;
-    if (s !== G[q + 1] < 0) quad(id[q - nx - A], id[q - A], id[q], id[q - nx], s); if (s !== G[q + nx] < 0) quad(id[q - 1 - A], id[q - 1], id[q], id[q - A], s); if (s !== G[q + A] < 0) quad(id[q - 1 - nx], id[q - nx], id[q], id[q - 1], s); }
+  for (let k = 1; k < nz - 1; k++) { yield; for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const q = k * A + j * nx + i, s = G[q] < 0;
+    if (s !== G[q + 1] < 0) quad(id[q - nx - A], id[q - A], id[q], id[q - nx], s); if (s !== G[q + nx] < 0) quad(id[q - 1 - A], id[q - 1], id[q], id[q - A], s); if (s !== G[q + A] < 0) quad(id[q - 1 - nx], id[q - nx], id[q], id[q - 1], s); } }
   const nor = new Float32Array(pos.length), e = 0.0035;
   for (let i = 0; i < pos.length; i += 3) {
-    let x = pos[i], y = pos[i + 1], z = pos[i + 2], gx, gy, gz; const F = own[i / 3];
+    if (i % 600 === 0) yield; let x = pos[i], y = pos[i + 1], z = pos[i + 2], gx, gy, gz; const F = own[i / 3];
     for (let s = 0; s < 2; s++) { gx = F(x + e, y, z) - F(x - e, y, z); gy = F(x, y + e, z) - F(x, y - e, z); gz = F(x, y, z + e) - F(x, y, z - e); const l = Math.hypot(gx, gy, gz) || 1; gx /= l; gy /= l; gz /= l; if (!s) { const d = Math.max(-cell, Math.min(cell, F(x, y, z))) * 0.9; x -= gx * d; y -= gy * d; z -= gz * d; } }
     pos[i] = x; pos[i + 1] = y; pos[i + 2] = z; nor[i] = gx; nor[i + 1] = gy; nor[i + 2] = gz;
   }

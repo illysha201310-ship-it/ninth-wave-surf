@@ -1,5 +1,7 @@
 // Архипелаг: одна функция высоты для ног, дна и картинки. Мир 3072×3072 м, шаг карты 2 м.
+import { carve, POOLS, GLSL_MO, GLSL_WILT } from './moist.js';
 import { LIB } from './assets.js';
+import { keep } from './keep.js';
 import * as THREE from '../vendor/three.module.js';
 import { GLSL_SS, GLSL_SKY, GLSL_CAUS, GLSL_SHD, lin } from './env.js';
 import { MAP, GLSL_HM } from './wave.js';
@@ -23,12 +25,16 @@ const PATHS = [[0, -231, 0, -210], [-2, -205, -12, -190], [-12, -190, -14, -175]
 const SPOTS = [[0, -207, 2.6], [-26, -196, 1.9], [-44, -180, 1.9], [27, -192, 1.9], [46, -176, 1.9], [-14, -172, 1.9], [16, -168, 1.9], [0, -150, 3.4]];
 export const pathAt = (x, z) => { let d = 99; for (const [a, b, c, e] of PATHS) { const u = c - a, v = e - b, t = Math.max(0, Math.min(1, ((x - a) * u + (z - b) * v) / (u * u + v * v))); d = Math.min(d, Math.hypot(x - a - u * t, z - b - v * t)); } for (const [a, b, r] of SPOTS) d = Math.min(d, Math.hypot(x - a, z - b) - r); return d; };
 const f1 = (v) => v.toFixed(1); export const GLSL_PATH = `float psg(vec2 p,vec4 s){vec2 a=p-s.xy,b=s.zw-s.xy;return length(a-b*clamp(dot(a,b)/dot(b,b),0.,1.));}float pth(vec2 w){if(abs(w.x)>58.||abs(w.y+194.)>52.)return 99.;float d=99.;${PATHS.map((p) => `d=min(d,psg(w,vec4(${p.map(f1).join()})));`).join('')}${SPOTS.map(([a, b, r]) => `d=min(d,length(w-vec2(${f1(a)},${f1(b)}))-${f1(r)});`).join('')}return d;}float hut(vec2 w){float d=99.;${SPOTS.slice(1, 7).map(([a, b]) => `d=min(d,length(w-vec2(${f1(a)},${f1(b)})));`).join('')}return smoothstep(3.6,1.2,d);}`;
+// ворота островов (дорога валов, road.js): берег, где стоит поющий камень. Площадку вокруг держим чистой
+export const GATE = { dawn: [-44, -247], sleeper: [698, -530], ring: [-758, -370], spit: [675, 689], fangs: [-537, 774], grot: [145, -999] };
+export const gateAt = (x, z) => { let d = 1e9; for (const [k, [a, b]] of Object.entries(GATE)) { const I = ISLES.find((q) => q.id === k), l = k === 'dawn' ? [0, 1] : [I.x - a, I.z - b], n = Math.hypot(l[0], l[1]); d = Math.min(d, Math.hypot(x - a - l[0] / n * 8, z - b - l[1] / n * 8)); } return d; };
 export const SITE = { x: 0, z: -236 }; // начало пляжа с полотенцем: лицом к морю, на -z
 const site = (x, z) => { const s = z + 10.5 + Math.sin(x * 0.09) * 1.6; return (s > 0 ? 2.3 * (1 - Math.exp(-s * 0.105)) : s * 0.13) + 0.07 * Math.sin(x * 0.9 + z * 0.35) * Math.sin(z * 0.7 - x * 0.2) * cl(s / 6); };
 
-export function createTerrain(U, noise) {
+export async function createTerrain(U, noise, br) {
   const nh = noise.userData.h, nAt = (x, y) => { x = (x - Math.floor(x)) * 512; y = (y - Math.floor(y)) * 512; const ix = x | 0, iy = y | 0, fx = x - ix, fy = y - iy, jx = (ix + 1) & 511, y0 = iy * 512, y1 = ((iy + 1) & 511) * 512; const a = nh[y0 + ix], b = nh[y0 + jx], c = nh[y1 + ix], d = nh[y1 + jx]; return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy; };
-  const H = new Float32Array(N * N);
+  await br();
+  let H = null;
   function calc(x, z) {
     const n1 = nAt(x * 0.00055 + 0.13, z * 0.00055 + 0.7) - 0.5, n2 = nAt(x * 0.0023 + 0.4, z * 0.0023) - 0.5, n3 = nAt(x * 0.0092 + 0.2, z * 0.0092) - 0.5, n4 = nAt(x * 0.031, z * 0.031 + 0.5) - 0.5;
     let h = -33 + n1 * 34 + n2 * 16 + n3 * 6 + n4 * 1.6;
@@ -50,14 +56,21 @@ export function createTerrain(U, noise) {
     const sx = x - SITE.x, sz = z - SITE.z, m = ss(58, 34, Math.abs(sx)) * ss(-34, -22, sz) * ss(30, 16, sz); if (m > 0) h = mix(h, site(sx, sz), m);
     return h;
   }
-  for (let j = 0, k = 0; j < N; j++) { const z = (j + 0.5) * STEP - HALF; for (let i = 0; i < N; i++, k++) H[k] = calc((i + 0.5) * STEP - HALF, z); }
+  await br();
+  const dig = carve(calc); // заодно ставит высоту родников: она нужна и при готовом рельефе
+  H = await keep('рельеф', [calc, carve, site, nAt, ss, mix, N, SIZE].join() + JSON.stringify([ISLES, TOW, SITE, POOLS]), N * N, async () => { const H = new Float32Array(N * N); for (let j = 0, k = 0; j < N; j++) { if (!(j & 7)) await br(); const z = (j + 0.5) * STEP - HALF; for (let i = 0; i < N; i++, k++) { const x = (i + 0.5) * STEP - HALF; H[k] = dig(calc(x, z), x, z); } } return H; });
   // высота в мировой точке, за краем карты ровное глубокое дно
+  await br();
   const at = (x, z) => { const u = (x + HALF) / STEP - 0.5, v = (z + HALF) / STEP - 0.5; if (!(u > 0 && v > 0 && u < N - 1 && v < N - 1)) return -34; const i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * N + i; return (H[k] * (1 - a) + H[k + 1] * a) * (1 - b) + (H[k + N] * (1 - a) + H[k + N + 1] * a) * b; };
   // в текстуре высота разложена на две половинки: так полуточность не даёт ступенек на вершинах
+  await br();
   const hd = new Uint16Array(N * N * 2), F = THREE.DataUtils; for (let k = 0; k < N * N; k++) { const c = Math.round(H[k]); hd[k * 2] = F.toHalfFloat(c); hd[k * 2 + 1] = F.toHalfFloat(H[k] - c); }
+  await br();
   const tex = new THREE.DataTexture(hd, N, N, THREE.RGFormat, THREE.HalfFloatType); tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.generateMipmaps = false; tex.needsUpdate = true; U.uHM.value = tex;
 
+  await br();
   const GH = GLSL_HM;
+  await br();
   const G = new THREE.Group(), mk = (n, s, lvl) => {
     const p = new Float32Array((n + 1) * (n + 1) * 3); let k = 0; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { p[k++] = (i - n / 2) * s; p[k++] = 0; p[k++] = (j - n / 2) * s; }
     const pa = new THREE.BufferAttribute(p, 3), u = { ...U, uLC: { value: LIB.land_col }, uLN: { value: LIB.land_nor }, uC: { value: new THREE.Vector2() }, uIn: { value: new THREE.Vector3(0, 0, -1) } };
@@ -68,6 +81,7 @@ export function createTerrain(U, noise) {
       const g = new THREE.BufferGeometry(), c = new THREE.Vector3(((x0 + x1) / 2 - n / 2) * s, 88, ((z0 + z1) / 2 - n / 2) * s); g.setAttribute('position', pa); g.setIndex(new THREE.BufferAttribute(new Uint32Array(ix), 1)); g.boundingSphere = new THREE.Sphere(c.clone(), Math.hypot(Math.hypot(x1 - x0, z1 - z0) / 2 * s, 124)); G.add(new THREE.Mesh(g, M)); tiles.push({ g, c }); }
     return { u, n, s, tiles };
   };
+  await br();
   const L = [mk(230, 2, 0), mk(220, 6, 1), mk(250, 14, 2)];
   return {
     G, at, GH, H, nAt, SITE, siteY: site,
@@ -77,7 +91,8 @@ export function createTerrain(U, noise) {
     isle(x, z) { let b = null, bd = 1e9; for (const I of ISLES) { const d = Math.hypot(x - I.x, z - I.z) - I.r; if (d < bd) { bd = d; b = I; } } return { I: b, d: bd }; },
   };
 }
-const TERR_FRAG = (GH) => /* glsl */`varying vec3 vP,vW; uniform sampler2D uN; uniform float uT,uBio,uH0; uniform vec3 uFoam,uGlowC,uIn,uRider; uniform highp sampler2DArray uLC,uLN; ${GLSL_SS}${GLSL_SKY}${GLSL_CAUS}${GLSL_SHD}${GLSL_PATH}${GH}
+const TERR_FRAG = (GH) => /* glsl */`varying vec3 vP,vW; uniform sampler2D uN; uniform float uT,uBio,uH0; uniform vec3 uFoam,uGlowC,uIn,uRider; uniform highp sampler2DArray uLC,uLN; ${GLSL_SS}${GLSL_SKY}${GLSL_CAUS}${GLSL_SHD}${GLSL_PATH}${GH}${GLSL_MO}${GLSL_WILT}
+float crk(vec2 p){vec2 i=floor(p),f=fract(p);float a=9.,b=9.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 g=vec2(x,y),h=fract(sin(vec2(dot(i+g,vec2(127.1,311.7)),dot(i+g,vec2(269.5,183.3))))*43758.5);float d=length(g+h-f);if(d<a){b=a;a=d;}else b=min(b,d);}return b-a;} // трещины сухой земли
 const mat2 R1=mat2(.6,.8,-.8,.6);
 // слой земли: мелкий рисунок вблизи, тот же слой крупнее вдали, чтобы не было видно плитки. c: цвет, n: наклон и высота
 void layer(float L,vec2 p,vec2 gx,vec2 gy,float far,float br,out vec3 c,out vec3 n){ float m=mix(ss(.35,.65,br)*.55,.88,far); c=n=vec3(0.); m=m<.04?0.:m;
@@ -101,15 +116,18 @@ void main(){
   vec3 rock=rC*mix(vec3(1.16,1.12,1.06),vec3(.80,.81,.84),strata)*(.60+.72*r1.r); rock=mix(rock,vec3(.78,.62,.44)*(.6+.6*r1.r),ss(.52,.75,a.g)*.45); rock*=1.-.45*ss(.30,.62,r1.g)*ss(.5,.9,r2.g);
   vec3 grass=mix(gC,vec3(dot(gC,vec3(.35,.5,.15))),.16)*mix(vec3(.86,.94,.84),vec3(1.62,1.32,1.10),ss(.28,.72,b.r*.7+c.r*.3))*(.78+.42*c.r); grass=mix(grass,gC*vec3(1.75,1.30,.95),ss(.52,.74,a.g)*.5); grass=mix(grass,gC*vec3(.50,.74,.86),ss(.48,.66,a.r)*.6);
   float gl=ss(2.55,3.25,y+(b.r-.5)*3.4+(c.r-.5)*1.2+(gN.z-sN.z)*1.5); float pd=pth(w)+(b.r-.5)*1.1+(c.r-.5)*.7+(f1.r-.5)*.5+(f2.r-.5)*.25,pa=1.-ss(.40,.95,pd); if(pa>.01)layer(3.,w*.5,wx_*.5,wy_*.5,fr1,c.r,eC,eN); vec3 earth=eC*(.86+.28*c.r); pa=ss(.0,.9,pa*1.5+(eN.z-gN.z)*.7-.25); grass=mix(grass,grass*vec3(1.12,.98,.72),(1.-ss(.9,2.4,pd))*.6); grass=mix(grass,earth,pa); sand*=1.-.13*pa; vec3 k=mix(sand,grass,gl); vec3 moss=mix(rock,grass*.85,ss(.50,.62,r1.r+Ng.y*.35)*.75); k=mix(k,moss,cliff);
+  vec4 mq=y>.05?mo(w):vec4(0.); if(mq.r+mq.g+mq.b>.01){ float q=clamp(mq.r+(c.r-.5)*.5*mq.r,0.,1.),lu=dot(k,vec3(.3,.6,.1)); k=mix(k,wilt(k,mq.b,c.g),gl*(1.-pa)*(1.-cliff)*.95); k=mix(k,vec3(lu)*vec3(1.30,1.16,.92),q*.42*(1.-cliff));
+    if(q>.25&&dist<60.&&y>1.9){ vec2 cw9=w*1.35+(b.rg-.5)*2.2; float cr=crk(cw9),cw2=fwidth(cr)+.02; k*=1.-.62*ss(.25,.8,q)*(1.-ss(.035,.035+cw2+.05,cr))*exp(-dist*.035)*(1.-cliff)*ss(.2,.9,gl+pa); }
+    float we=clamp(mq.g*1.35+(c.r-.5)*.5*mq.g,0.,1.)*(1.-cliff*.5); k*=mix(vec3(1.),vec3(.52,.50,.49),we*.85); k=mix(k,eC*vec3(.50,.47,.44),mq.a*.85); }
   float wet=1.-ss(.25,.9,y+(b.r-.5)*.3); if(y>-.3)k*=mix(vec3(1.),vec3(.62,.585,.56),wet*(1.-cliff*.4));
   { vec2 fn=mix(mix(sN.xy*.75,gN.xy*1.0,gl),eN.xy*.9,pa*gl)*vec2(1.,-1.)*(1.-cliff)*(1.-wet*.6); vec3 rn=(vec3(rN2.x,rN2.y,0.)*aw.y+vec3(0.,rN.y,rN.x)*aw.x)*1.15*cliff; rn.xz+=fn; N=normalize(N+vec3(uFr.x*rn.x+uFr.y*rn.z,rn.y,-uFr.y*rn.x+uFr.x*rn.z)); k*=mix(1.,.62+.60*rh,cliff); }
   float sh=y>-.4?shd(vP):1.; float df=max(dot(N,uSunD),0.),wrap=max(dot(N,uSunD)*.6+.4,0.),lit=1.-uStorm*.65; vec3 sunL=uSunC*lit*mix(1.,.42,uNight),am=ambi(N.y);
   if(y<.0){ // под водой: риф, песок с рябью, солнечная сетка
     float dep=-y; float reef=ss(.47,.60,b.r*.55+a.r*.45+.05*ss(3.,9.,dep))*ss(1.2,3.,dep)*ss(30.,14.,dep); reef=max(reef,cliff);
-    float rp=.5+.5*sin(w.x*1.9+w.y*.7+b.r*22.+c.r*4.); k=sand*(.90+.12*rp*nr*ss(.1,.8,dep))*mix(vec3(.99,1.,1.02),vec3(1.03,.97,1.05),uUnder)*mix(vec3(.62,.585,.56),vec3(1.),ss(.0,1.1,dep));
-    vec3 cor=mix(vec3(.42,.36,.40),vec3(.62,.44,.47),ss(.4,.65,c.r)); cor=mix(cor,mix(vec3(.52,.55,.34),vec3(.66,.42,.60),uUnder),ss(.5,.68,b.g)); cor=mix(cor,vec3(.80,.52,.50),ss(.60,.80,d.g*c.g*1.5)*.7); vec3 oC=vec3(.55),oN=vec3(0.,0.,.5); if(reef>.02)layer(4.,w*.30,wx_*.30,wy_*.30,ss(6.,45.,dist),b.r,oC,oN); oC=mix(oC,vec3(dot(oC,vec3(.40,.38,.22)))*vec3(1.10,.98,1.10),.62*uUnder*(1.-cliff*.4)); k=mix(k,cor*oC*1.9*(.55+.75*oN.z),reef*.94);
+    float rp=.5+.5*sin(w.x*1.9+w.y*.7+b.r*22.+c.r*4.); float d0=ss(.0,.40,dep); /* у кромки свет тот же, что на сухом песке: иначе по берегу шла прямая линия */ k=sand*(mix(1.,.90,d0)+.12*rp*nr*ss(.1,.8,dep))*mix(vec3(.99,1.,1.02),vec3(1.03,.97,1.05),uUnder)*mix(vec3(.62,.585,.56),vec3(1.),ss(.0,1.1,dep));
+    vec3 cor=mix(vec3(.42,.36,.40),vec3(.62,.44,.47),ss(.4,.65,c.r)); cor=mix(cor,mix(vec3(.52,.55,.34),vec3(.55,.50,.44),uUnder),ss(.5,.68,b.g)); cor=mix(cor,vec3(.80,.52,.50),ss(.60,.80,d.g*c.g*1.5)*.7); vec3 oC=vec3(.55),oN=vec3(0.,0.,.5); if(reef>.02)layer(4.,w*.30,wx_*.30,wy_*.30,ss(6.,45.,dist),b.r,oC,oN); oC=mix(oC,vec3(dot(oC,vec3(.40,.38,.22)))*vec3(1.04,1.0,.96),.62*uUnder*(1.-cliff*.4)); k=mix(k,cor*oC*1.75*(.55+.75*oN.z),reef*mix(.94,.62,uUnder*(1.-cliff)));
     vec3 att=exp(-dep*mix(vec3(.050,.020,.018),vec3(.020,.012,.008),uUnder)); float cs=caus(w,uT)*ss(.04,.9,dep)*ss(26.,2.,dep)*(1.-uStorm*.8);
-    vec3 L=sunL*(.42*wrap+.36*df)*att+am*.62*att; k*=L*(1.02+.16*uUnder); k+=k*cs*(1.35+.35*uUnder)*sunL*df; k+=uBio*uFoam*pow(texture2D(uN,w*.21+uT*.004).g,9.)*.35*reef; }
+    vec3 L=sunL*(.42*wrap+.36*df)*att+am*.62*att; k*=mix(sunL*(df*.78*sh+.10*wrap*(.3+.7*sh))+am*.80*(.78+.22*sh),L*(1.02+.16*uUnder),d0); k+=k*cs*(1.35+.35*uUnder)*sunL*df; k+=uBio*uFoam*pow(texture2D(uN,w*.21+uT*.004).g,9.)*.35*reef; }
   else { k*=sunL*(df*.78*sh+.10*wrap*(.3+.7*sh))+am*.80*(.78+.22*sh)*(1.-.45*hut(w)); {vec2 rd=vP.xz-uRider.xz;k*=1.-.34*exp(-dot(rd,rd)*7.)*step(abs(vP.y-uRider.y),1.);} k+=sh*gl*(1.-cliff)*sunL*vec3(.10,.13,.02)*pow(max(dot(-E,uSunD),0.),3.); }
   k+=uFlash*.10; gl_FragColor=${lin('haze(k,E,dist)')};
 }`;

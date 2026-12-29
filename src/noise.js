@@ -1,5 +1,6 @@
 // Шумы: плоский (узоры, пена, рельеф) и объёмный (облака)
 import * as THREE from '../vendor/three.module.js';
+import { keep } from './keep.js';
 
 // Бесшовный шум: R облака, G пена (ячейки разного размера), BA наклон
 export function noiseTexture() {
@@ -23,11 +24,12 @@ export function noiseTexture() {
 }
 
 // Объёмный шум 64³ для облаков: R крупные клубы, G мелкая рвань краёв
-export function cloudNoise() {
+export const cloudNoise = async (br) => { const S = 64, d = await keep('облака', String(cloudBits), S * S * S * 2, () => cloudBits(br)), t = new THREE.Data3DTexture(d, S, S, S); t.format = THREE.RGFormat; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
+async function cloudBits(br) {
   const S = 64, d = new Uint8Array(S * S * S * 2); let seed = 31; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const cells = (n) => { const p = new Float32Array(n * n * n * 3).map(rnd); return (x, y, z) => { const fx = x * n, fy = y * n, fz = z * n, ix = fx | 0, iy = fy | 0, iz = fz | 0; let m = 9; for (let k = -1; k < 2; k++) for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const q = (((iz + k + n) % n * n + (iy + j + n) % n) * n + (ix + i + n) % n) * 3, dx = ix + i + p[q] - fx, dy = iy + j + p[q + 1] - fy, dz = iz + k + p[q + 2] - fz, e = dx * dx + dy * dy + dz * dz; if (e < m) m = e; } return 1 - Math.min(1, Math.sqrt(m)); }; };
   const value = (n) => { const g = new Float32Array(n * n * n).map(rnd), s = (t) => t * t * (3 - 2 * t); return (x, y, z) => { const fx = x * n, fy = y * n, fz = z * n, ix = fx | 0, iy = fy | 0, iz = fz | 0, u = s(fx - ix), v = s(fy - iy), w = s(fz - iz), G = (a, b, c) => g[((iz + c) % n * n + (iy + b) % n) * n + (ix + a) % n], L = (a, b, t) => a + (b - a) * t; return L(L(L(G(0, 0, 0), G(1, 0, 0), u), L(G(0, 1, 0), G(1, 1, 0), u), v), L(L(G(0, 0, 1), G(1, 0, 1), u), L(G(0, 1, 1), G(1, 1, 1), u), v), w); }; };
   const a = cells(4), b = cells(9), c = cells(17), v1 = value(4), v2 = value(8), v3 = value(16); let k = 0;
-  for (let z = 0; z < S; z++) for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const X = x / S, Y = y / S, Z = z / S, W = a(X, Y, Z) * 0.6 + b(X, Y, Z) * 0.4, P = v1(X, Y, Z) * 0.55 + v2(X, Y, Z) * 0.3 + v3(X, Y, Z) * 0.15; d[k++] = Math.min(255, (W * 0.62 + P * 0.5) * 255); d[k++] = Math.min(255, (b(X, Y, Z) * 0.55 + c(X, Y, Z) * 0.45) * 255); }
-  const t = new THREE.Data3DTexture(d, S, S, S); t.format = THREE.RGFormat; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t;
+  for (let z = 0; z < S; z++) { await br(); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const X = x / S, Y = y / S, Z = z / S, W = a(X, Y, Z) * 0.6 + b(X, Y, Z) * 0.4, P = v1(X, Y, Z) * 0.55 + v2(X, Y, Z) * 0.3 + v3(X, Y, Z) * 0.15; d[k++] = Math.min(255, (W * 0.62 + P * 0.5) * 255); d[k++] = Math.min(255, (b(X, Y, Z) * 0.55 + c(X, Y, Z) * 0.45) * 255); } }
+  return d;
 }

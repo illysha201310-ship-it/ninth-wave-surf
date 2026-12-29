@@ -34,6 +34,8 @@ export function createPost(renderer, U) {
   const pass = (m, to) => { quad.material = m; renderer.setRenderTarget(to); renderer.render(sc, cam); }, s = new THREE.Vector3(); void fr;
   return {
     get rt() { return rt; },
+    // итоговый проход в снимок и на экран: это разные шейдеры (цвет кодируется по-разному), готовим оба
+    prep() { const t = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }); quad.material = fin; for (const to of [null, t]) { renderer.setRenderTarget(to); renderer.compile(sc, cam); } renderer.setRenderTarget(null); t.dispose(); },
     pre, scale: 0.6,
     // слабая карта: сглаживание дешевле, снимок под водой мельче
     low(on) { const n = on ? 2 : 4; if (rt.samples === n) return; rt.dispose(); rt.samples = n; this.scale = on ? 0.45 : 0.6; },

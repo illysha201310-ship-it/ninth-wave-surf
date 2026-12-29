@@ -222,6 +222,8 @@ export class Bend {
     const [ch, val] = { water: ['U', 0.85], fire: ['T', 0.9], bolt: ['Q', 0.9], earth: [null, 0] }[this.el]; if (ch) R.field.paint(w, x, v, 7 + 2 * lv, 0.13, ch, val, R.me.ix);
     if (this.el === 'water' && R.field.at(w, x, v).T > 0.3) { R.field.calm(w, x, v, 14, 0.3, 'T', 0); R.field.paint(w, x, v, 14, 0.3, 'S', 0.9, R.me.ix); R.rx.meet('steam', R.me.ix, R.me.ix, this.g.r.pos); }
   }
+  // заезд кончился: панель приёмов и шкала гаснут сразу, иначе они оставались на экране и на суше
+  quiet() { for (const q of [this.bar, this.cap, this.panel]) if (q) q.style.display = 'none'; this.lookT = 0; }
   // равновесие: ровный ход держит воду, резкие виражи, удары и полёт расплёскивают
   balance(dt) {
     const g = this.g, R = g.race, r = g.r;

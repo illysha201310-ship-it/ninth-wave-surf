@@ -20,7 +20,7 @@ const shore = (d) => 0.2 + 0.8 * ss(0.5, 8, d); // у берега зыбь ст
 export const MAP = 3072, GLSL_HM = `uniform sampler2D uHM; float hm(vec2 w){vec2 q=w/${MAP.toFixed(1)}+.5;vec2 e=abs(q-.5);if(max(e.x,e.y)>.4995)return -34.;vec2 t=textureLod(uHM,q,0.).rg;return t.r+t.g;}`;
 // как волна чувствует дно: множитель высоты вдоль гребня, общий для физики и картинки
 export const DN = 128, DS = 8;
-function shoal(w) { const c = w.cx ?? w.curl, x0 = Math.round(c / DS) * DS - DN * DS / 2, D = (w.dm ||= new Float32Array(DN)); w.dx0 = x0; for (let i = 0; i < DN; i++) { const x = x0 + i * DS, z = w.Z + bend(w, x), d = Math.min(depthAt(x, z), depthAt(x, z + w.H0 * 0.7 + 4), depthAt(x, z - w.H0 * 0.5)); D[i] = ss(0.2, 2.5 + w.H0 * 0.3, d); } for (let k = 0; k < 2; k++) { let p = D[0]; for (let i = 1; i < DN - 1; i++) { const v = (p + 2 * D[i] + D[i + 1]) / 4; p = D[i]; D[i] = v; } } }
+function shoal(w, dt) { const c = w.cx ?? w.curl, x0 = Math.round(c / DS) * DS - DN * DS / 2, D = (w.dm ||= new Float32Array(DN)), O = w.road && w.dmR ? w.dmR.set(D) || w.dmR : null, sh = O ? (x0 - w.dx0) / DS : 0; w.dx0 = x0; for (let i = 0; i < DN; i++) { const x = x0 + i * DS, z = w.Z + bend(w, x), d = Math.min(depthAt(x, z), depthAt(x, z + w.H0 * 0.7 + 4), depthAt(x, z - w.H0 * 0.5)); D[i] = ss(0.2, w.road ? 3.4 : 2.5 + w.H0 * 0.3, d); if (w.road) { const q = x - (w.px ?? c); D[i] *= (q < 0 ? 1 - ss(70, 330, -q) : 1 - ss(110, 400, q)) * (1 + 0.07 * Math.sin(x * 0.021 + w.p2)); } } /* дорога: у вала вершина под доской и два плеча, а не труба до горизонта */ for (let k = 0; k < (w.road ? 4 : 2); k++) { let p = D[0]; for (let i = 1; i < DN - 1; i++) { const v = (p + 2 * D[i] + D[i + 1]) / 4; p = D[i]; D[i] = v; } } if (O) { const q = 0.9 * dt; for (let i = 0; i < DN; i++) { const o = O[Math.max(0, Math.min(DN - 1, i + sh))]; D[i] = Math.max(o - q, Math.min(o + q, D[i])); } } else if (w.road) w.dmR = new Float32Array(DN); } // дорога: вал оседает плавно, одиночный камень не вырезает яму под доской
 // w.pr: профиль арены (arena.js). Читаем по трём точкам: склон без изломов, иначе по воде идут поперечные складки
 const prAt = (p, A, x) => { const q = Math.max(1, Math.min(p.n - 2, (x - p.x0) / 8)), i = Math.round(q), t = q - i, a = 0.5 * (0.5 - t) * (0.5 - t), b = 0.5 * (0.5 + t) * (0.5 + t); return A[i - 1] * a + A[i] * (1 - a - b) + A[i + 1] * b; };
 // купол вала: круглая макушка, полные бока, мягкая подошва. u: 0 гребень, 1 подошва
@@ -38,7 +38,7 @@ export function makeWave({ H, speed, hol, tl, T, xp, rnd = Math.random, tubes = 
 export function stepWave(w, dt) {
   w.Z = w.c * (sea.t - w.T); w.grow = ss(-(w.gz || 150), -8, w.Z); w.amp = 1 - ss(w.Zend, w.Zend + (w.fade || 120), w.Z);
   if (w.Z > -4 || w.go) { w.brk = Math.min(1, w.brk + dt / 2.4); w.curl += w.cv * dt; }
-  if (land.at && !w.seg) shoal(w);
+  if (land.at && !w.seg) shoal(w, dt);
 }
 // shf: повороты трассы [сдвиг, начало, конец]
 const shift = (w, x) => { let z = 0; for (const s of w.shf) z += s[0] * ss(s[1], s[2], x); return z; };
@@ -57,7 +57,7 @@ export function col(w, x, c = {}) {
   c.H = w.H0 * E * mix(0.5, (mix(0.42, 1, sh) + 0.3 * r) * (1 + 0.05 * Math.sin(x * 0.031 + w.p1)), g) + 0.02;
   // вода поделена между соседями ровно по середине ложбины: сдвиг гребня забираем из своей полосы, край стоит на месте
   const dz = w.pr ? prAt(w.pr, w.pr.dz, x) : 0; c.Ef = w.Ef - dz; c.Eb = w.Eb + dz;
-  c.W = Math.min(Math.max(c.H * mix(3.1, w.ws || 1.5, c.st), 2), c.Ef * 0.94); c.Wb = Math.min(Math.max(c.H * 2.5, 3), c.Eb * 0.94);
+  c.W = Math.min(Math.max(c.H * mix(3.1, w.ws || 1.5, c.st), 2), c.Ef * 0.94); c.Wb = Math.min(Math.max(c.H * (w.wb || 2.5), 3), c.Eb * 0.94);
   const live = w.brk * ss(0.25, 0.7, E);
   const q9 = (w.tr || 18) / 18 * (w.tr || 18) / 18; /* где вал ломается позади серфера: на арене плавно, без обрыва */
   c.h = Math.max((1 - ss(-7 * S * q9, 6 * S, d)) * w.hol * left, ts) * live;
@@ -153,7 +153,7 @@ float envF(float xp,float L,float x){return ss(xp-300.,xp-80.,x)*(1.-ss(xp+L,xp+
 export const GLSL_WAVE = /* glsl */`
 #define VF ${VF.toFixed(2)}
 #define VL ${VL.toFixed(2)}
-uniform float uH0,uCurl,uHol,uTl,uXp,uL,uGrow,uBrk,uAmp,uZ,uEf,uEb,uP1; uniform vec4 uBend; uniform vec3 uShf[3]; uniform vec2 uSeg; uniform float uFlo,uWs,uTr;
+uniform float uH0,uCurl,uHol,uTl,uXp,uL,uGrow,uBrk,uAmp,uZ,uEf,uEb,uP1; uniform vec4 uBend; uniform vec3 uShf[3]; uniform vec2 uSeg; uniform float uFlo,uWs,uTr,uWb;
 uniform vec2 uTubes[${MAXS}]; uniform vec2 uRamps[${MAXS}]; uniform sampler2D uDM; uniform vec3 uDx; uniform int uRow;
 // r рост, g крутизна (меньше нуля: взять uFlo), b сдвиг вбок
 vec4 dmf(float x){float q=clamp((x-uDx.x)/uDx.y,1.,${DN - 2}.),i=floor(q+.5),t=q-i,a=.5*(.5-t)*(.5-t),b=.5*(.5+t)*(.5+t);int k=int(i);return texelFetch(uDM,ivec2(k-1,uRow),0)*a+texelFetch(uDM,ivec2(k,uRow),0)*(1.-a-b)+texelFetch(uDM,ivec2(k+1,uRow),0)*b;}
@@ -170,7 +170,7 @@ void col(float x){
   float ev=uSeg.y>uSeg.x?ss(uSeg.x,uSeg.x+100.,x)*(1.-ss(uSeg.y-110.,uSeg.y,x)):envF(uXp,uL,x);
   float E=ev*uAmp*D.r,left=ss(uXp-170.,uXp-60.,x); gb=bendF(uBend,uXp,x)+D.b; for(int i=0;i<3;i++)if(uShf[i].x!=0.)gb+=uShf[i].x*ss(uShf[i].y,uShf[i].z,x); gE=min(E*3.,1.);
   gH=uH0*E*mix(.5,(mix(.42,1.,sh)+.3*r)*(1.+.05*sin(x*.031+uP1)),uGrow)+.02;
-  gEf=uEf-D.b;gEb=uEb+D.b; gW=min(max(gH*mix(3.1,uWs,gst),2.),gEf*.94); gWb=min(max(gH*2.5,3.),gEb*.94);
+  gEf=uEf-D.b;gEb=uEb+D.b; gW=min(max(gH*mix(3.1,uWs,gst),2.),gEf*.94); gWb=min(max(gH*uWb,3.),gEb*.94);
   float live=uBrk*ss(.25,.7,E);
   float q9=uTr*uTr/324.; gh=max((1.-ss(-7.*S*q9,6.*S,d))*uHol*left,ts)*live;
   gh2=max((1.-ss(-uTl*.8,-2.,d))*(1.-sm),ts*.45);

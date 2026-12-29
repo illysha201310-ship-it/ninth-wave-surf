@@ -7,6 +7,7 @@ import { createTerrain } from './terrain.js';
 import { createWater, createRipple, SLOTS } from './water.js';
 import { createNature } from './nature.js';
 import { createLand } from './land.js';
+import { Moist } from './moist.js';
 import { createSplash } from './splash.js';
 import { glowU } from './glow.js';
 export { createPost } from './post.js';
@@ -14,20 +15,30 @@ void MAXS;
 
 import { createIBL, setU } from './assets.js';
 const KEYL = new THREE.Vector3(-0.60, 0.52, 0.61); // в меню солнце за статуей, а свет на героя идёт спереди слева
-export function createScenery(scene) {
+// общие величины шейдеров нужны и главному экрану, поэтому рождаются раньше мира
+export function createU() {
   const noise = noiseTexture(), nh = noise.userData.h, nAt = (x, y) => { x = ((x % 1) + 1) % 1 * 512; y = ((y % 1) + 1) % 1 * 512; const ix = x | 0, iy = y | 0, fx = x - ix, fy = y - iy, g = (a, b) => nh[(b & 511) * 512 + (a & 511)]; return (g(ix, iy) * (1 - fx) + g(ix + 1, iy) * fx) * (1 - fy) + (g(ix, iy + 1) * (1 - fx) + g(ix + 1, iy + 1) * fx) * fy; };
   const ssj = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const val = (v) => ({ value: v }), v4 = () => new THREE.Vector4(), U = {
     uT: val(0), uChop: val(1), uN: val(noise), uTop: val(raw('#2d8fd6')), uHor: val(raw('#cfeefa')), uSunC: val(raw('#fff3cf')), uSunD: val(new THREE.Vector3(0, 1, 0)),
     uDeep: val(raw('#0b5f86')), uMid: val(raw('#19a3b8')), uGlowC: val(raw('#7ff0d8')), uFoam: val(raw('#ffffff')), uFog: val(0.002), uNight: val(0), uStorm: val(0), uLace: val(0), uFlash: val(0), uUnder: val(0), uBio: val(0), uVolc: val(0), uLava: val(0),
     ...glowU(), uRider: val(new THREE.Vector3()), uWh: val(v4()), uWhA: val(0), uX: val(0), uH: val(10), uDA: val(null), uDB: val(null), uDk: val(0), uFr: val(new THREE.Vector4(1, 0, 0, 0)), uHM: val(null), uH0: val(0),
-    uSh: val(null), uShM: val(new THREE.Matrix4()), uShK: val(0), uSc: val(null), uSd: val(null), uRes: val(new THREE.Vector2()), uNF: val(new THREE.Vector2(0.15, 5200)), uRip: val(null), uRipC: val(new THREE.Vector4(0, 0, 0, 0)), uPl: val(0), uCall: val(v4()), uCallD: val(new THREE.Vector2(1, 0)), uWeave: val(0), uIce: val(0), uPj: val(new THREE.Matrix4()), uSsr: val(1), uShW: val(0), uMist: val(0), uSp: val(0), uWet: val(0), uHush: val(0), uDent: val(v4()), uDentT: val(9),
+    uCav: val(0), uMo: val(null), uMoC: val(new THREE.Vector4(1e6, 1e6, 0, 0)), uLamp: val(new THREE.Vector4(0, -99, 0, 0)), uSh: val(null), uShM: val(new THREE.Matrix4()), uShK: val(0), uSc: val(null), uSd: val(null), uRes: val(new THREE.Vector2()), uNF: val(new THREE.Vector2(0.15, 5200)), uRip: val(null), uRipC: val(new THREE.Vector4(0, 0, 0, 0)), uPl: val(0), uCall: val(v4()), uCallD: val(new THREE.Vector2(1, 0)), uWeave: val(0), uIce: val(0), uPj: val(new THREE.Matrix4()), uSsr: val(1), uShW: val(0), uMist: val(0), uSp: val(0), uWet: val(0), uHush: val(0), uDent: val(v4()), uDentT: val(9),
   };
-  const env = createEnv(U), W = new THREE.Group(); W.matrixAutoUpdate = false; scene.add(W); const T = createTerrain(U, noise); land.at = T.at; W.add(T.G);
+  return { U, noise, nAt, ssj, val, v4 };
+}
+// мир строится по кусочкам: br() отдаёт кадр, когда время куска вышло
+export async function createScenery(scene, K9, br) {
+  const { U, noise, nAt, ssj, val, v4 } = K9;
+  await br();
+  const env = await createEnv(U, br), W = new THREE.Group(); W.matrixAutoUpdate = false; scene.add(W); const T = await createTerrain(U, noise, br), moist = new Moist(U, T); land.at = T.at; W.add(T.G);
+  await br();
   const splash = createSplash(scene, U); const water = createWater(scene, U), { heroes, OU, setHero } = water, ripple = createRipple(U), pUni = { uPx: val(900), uN: val(noise), uT: U.uT };
+  await br();
   const frameTo = () => { U.uFr.value.set(fr.c, fr.s, fr.ox, fr.oz); W.matrix.set(fr.c, 0, fr.s, -(fr.c * fr.ox + fr.s * fr.oz), 0, 1, 0, 0, -fr.s, 0, fr.c, fr.s * fr.ox - fr.c * fr.oz, 0, 0, 0, 1); W.matrixWorldNeedsUpdate = true; };
 
   // --- небо: цвет, облака из карты, солнце, луна, звёзды, млечный путь, сияние ---
+  await br();
   const sky = new THREE.Mesh(new THREE.SphereGeometry(4600, 48, 32), new THREE.ShaderMaterial({ uniforms: U, side: THREE.BackSide, depthWrite: false,
     vertexShader: 'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `varying vec3 vD; uniform float uT; uniform sampler2D uN; ${GLSL_SS}${GLSL_SKY}${GLSL_COMET}
@@ -43,25 +54,36 @@ export function createScenery(scene) {
         vec4 k=dome(vec3(d.x,max(d.y,.004),d.z)); c=mix(c,c*k.a+k.rgb,ss(-.01,.03,d.y)); if(uUnder>.5&&d.y<.05)c=abyss(d); gl_FragColor=${lin('c+uFlash*.05')}; }` }));
   sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
   // --- маяк, лодки, буи канала (стоят в мире) ---
+  await br();
   const std = (c, r = 0.6, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, ...o }), fixed = new THREE.Group(); W.add(fixed);
+  await br();
   const light = new THREE.Group(); { const pts = []; for (let i = 0; i <= 24; i++) { const t = i / 24; pts.push(new THREE.Vector2(4.2 - 1.9 * Math.sqrt(t), t * 34)); }
     light.add(new THREE.Mesh(new THREE.LatheGeometry(pts, 40), std(0xf4efe4)));
     for (const y of [9, 21]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(4.24 - 1.9 * Math.sqrt((y + 5) / 34), 4.24 - 1.9 * Math.sqrt(y / 34), 5, 40, 1, true), std(0xd8402c)); b.position.y = y + 2.5; light.add(b); }
     const gal = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 2.6, 1, 40), std(0x26343c)); gal.position.y = 34.3; const roof = new THREE.Mesh(new THREE.SphereGeometry(2.3, 32, 16, 0, 6.3, 0, 1.57), std(0xd8402c)); roof.position.y = 38.4;
     const lamp = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 3.6, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.9, 1.1) })); lamp.position.y = 36.6; light.add(gal, roof, lamp); }
+  await br();
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(15, 0.6, 420, 40, 1, true), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uA: val(0) }, vertexShader: 'varying float vT;varying vec3 vN2,vE;void main(){vT=uv.y;vec4 m=modelViewMatrix*vec4(position,1.);vN2=normalize(normalMatrix*normal);vE=normalize(-m.xyz);gl_Position=projectionMatrix*m;}', fragmentShader: 'varying float vT;varying vec3 vN2,vE;uniform float uA;void main(){float f=pow(abs(dot(normalize(vN2),normalize(vE))),3.);gl_FragColor=vec4(vec3(.86,.92,1.)*uA*f*pow(clamp(1.-vT,0.,1.),1.9)*.26,1.);}' })); beam.geometry.translate(0, 210, 0); beam.geometry.rotateZ(-Math.PI / 2); beam.position.y = 36.6; light.add(beam);
+  await br();
   { const g = new THREE.SphereGeometry(17, 48, 32), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 0.8 + 0.5 * nAt(x * 0.013 + 0.3, z * 0.013 + y * 0.017); p.setXYZ(i, x * k, y * k * 0.36, z * k); } g.computeVertexNormals(); const m = new THREE.Mesh(g, std(0x6f675c, 0.95)); m.position.y = -1.2; light.add(m); } light.children.forEach((m) => { if (m.geometry.type === 'LatheGeometry') m.position.y = 3; }); light.position.set(-196, T.at(-196, -262) + 1.4, -262); fixed.add(light);
+  await br();
   const boats = [[70, -330, 0xff5a3c, 0], [-120, -400, 0xffc83d, 1], [420, -240, 0xffffff, 2]].map(([x, z, c, i]) => { const G = new THREE.Group(), hull = new THREE.SphereGeometry(1, 40, 20, 0, 6.2832, 1.5708, 1.5708), p = hull.attributes.position; for (let k = 0; k < p.count; k++) { const X = p.getX(k); p.setXYZ(k, X * 6.5, p.getY(k) * 1.7 + 0.5 * X * X, p.getZ(k) * 1.9); } hull.computeVertexNormals(); const h = new THREE.Mesh(hull, std(0xf7efe0, 0.35, { side: THREE.DoubleSide })); h.position.y = 1.2; G.add(h); const deck = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.08, 48), std(0xa8743f)); deck.scale.set(5.6, 1, 1.65); deck.position.y = 1.0; const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 14, 16), std(0xe8dcc4)); mast.position.y = 7.6; G.add(deck, mast);
     const sl = (w, H, s) => { const g = new THREE.PlaneGeometry(1, 1, 20, 24), q = g.attributes.position; for (let k = 0; k < q.count; k++) { const u = q.getX(k) + 0.5, v = q.getY(k) + 0.5; q.setXYZ(k, s * u * w * (1 - v), 1.9 + v * H, Math.sin(u * 3) * (1 - v) * 1.1); } g.computeVertexNormals(); return new THREE.Mesh(g, std(c, 0.7, { side: THREE.DoubleSide })); }; G.add(sl(5.4, 12, -1), sl(4.6, 10, 1)); G.position.set(x, 0, z); G.userData.i = i; fixed.add(G); return G; });
 
   // --- кит: тень под доской, иногда выпрыгивает вдали ---
+  await br();
   const wg = new THREE.SphereGeometry(1, 64, 40), wp3 = wg.attributes.position; for (let i = 0; i < wp3.count; i++) { let x = wp3.getX(i), y = wp3.getY(i), z = wp3.getZ(i); const t = (x + 1) / 2, k = Math.pow(ssj(-0.05, 0.62, t), 0.8) * 0.93 + 0.07; wp3.setXYZ(i, x * 12.5, y * 2.7 * k * (y < 0 ? 1.12 : 0.95) + (1 - t) ** 3 * 1.6, z * 2.75 * k); } wg.computeVertexNormals();
+  await br();
   const whale = new THREE.Group(), wm = std(0x26343f, 0.35), finG = new THREE.SphereGeometry(1, 32, 16); whale.add(new THREE.Mesh(wg, wm)); for (const s of [1, -1]) { const f = new THREE.Mesh(finG, wm); f.scale.set(1.2, 0.18, 3.6); f.position.set(4.2, -1.3, s * 4.3); f.rotation.set(s * 0.35, s * 0.5, 0); const tl = new THREE.Mesh(finG, wm); tl.scale.set(1.2, 0.16, 2.6); tl.position.set(-13.2, 1.6, s * 2.1); tl.rotation.y = s * 0.55; whale.add(f, tl); } whale.visible = false; scene.add(whale);
+  await br();
   const wh = { x: 60, z: -70, a: 0.4, t: 0, jump: null, next: 18 };
 
   // --- брызги и водяная пыль ---
+  await br();
   const PN = 12000, pp = new Float32Array(PN * 3).fill(-9999), pa = new Float32Array(PN * 4), ps = new Float32Array(PN), vel = new Float32Array(PN * 3), life = new Float32Array(PN), max = new Float32Array(PN), sz = new Float32Array(PN), grav = new Float32Array(PN), gro = new Float32Array(PN);
+  await br();
   const pg = new THREE.BufferGeometry(), dyn = (a, n) => new THREE.BufferAttribute(a, n).setUsage(THREE.DynamicDrawUsage); pg.setAttribute('position', dyn(pp, 3)); pg.setAttribute('aC', dyn(pa, 4)); pg.setAttribute('aS', dyn(ps, 1)); pg.setAttribute('aV', dyn(vel, 3)); const camV = new THREE.Vector3(), camP = new THREE.Vector3();
+  await br();
   const points = new THREE.Points(pg, new THREE.ShaderMaterial({ uniforms: { ...pUni, uHor: U.uHor, uGlowC: U.uGlowC, uCv: val(camV) }, transparent: true, depthWrite: false,
     vertexShader: `attribute vec4 aC;attribute float aS;attribute vec3 aV;varying vec4 vC;varying vec2 vO,vD;varying float vBig,vL;uniform float uPx;uniform vec3 uCv;void main(){vC=aC;float id=float(gl_VertexID);vO=vec2(fract(id*.371),fract(id*.683));vBig=smoothstep(.16,.32,aS);vec4 m=modelViewMatrix*vec4(position,1.);float z=max(-m.z,.3),s=min(aS*1.6*uPx/z,mix(uPx*.0045,uPx*.42,step(.16,aS)));
       vec3 v=mat3(viewMatrix)*(aV-uCv);vec2 sv=(v.xy+m.xy/z*v.z)*uPx/z*.012;float L=vBig>.5?0.:min(length(sv)*.5,s*.8);vD=length(sv)>.01?normalize(sv)*vec2(1.,-1.):vec2(1.,0.);
@@ -81,8 +103,11 @@ export function createScenery(scene) {
   function stepSpray(dt) { while (lo !== pi && life[(lo + 1) % PN] <= 0) lo = (lo + 1) % PN; const cnt = (pi - lo + PN) % PN; if (!cnt && !this9.dirty) return; this9.dirty = cnt > 0; for (let q = 1; q <= cnt; q++) { const i = (lo + q) % PN; if (life[i] <= 0) continue; life[i] -= dt; const k = i * 3; if (life[i] <= 0) { pp[k + 1] = -9999; continue; } vel[k + 1] -= grav[i] * dt; const dr = 1 - 0.55 * dt; vel[k] *= dr; vel[k + 2] *= dr; if (grav[i] < 3) vel[k + 1] *= dr; pp[k] += vel[k] * dt; pp[k + 1] += vel[k + 1] * dt; pp[k + 2] += vel[k + 2] * dt; ps[i] *= 1 + gro[i] * dt; const f = life[i] * sz[i]; pa[i * 4 + 3] = max[i] * Math.min(1, f * 1.7, (1 - f) * 12); } const a = (lo + 1) % PN, b = a + Math.max(cnt, 1); for (const n of ['position', 'aC', 'aS', 'aV']) { const A = pg.attributes[n], k = A.itemSize; A.clearUpdateRanges(); if (b <= PN) A.addUpdateRange(a * k, (b - a) * k); else { A.addUpdateRange(a * k, (PN - a) * k); A.addUpdateRange(0, (b - PN) * k); } A.needsUpdate = true; } } const this9 = { dirty: true };
 
   // --- след доски: сначала сплошная взбитая вода, потом две расходящиеся кромки и гладкая дорожка между ними ---
+  await br();
   const TN = 150, tp = new Float32Array(TN * 6), tc = new Float32Array(TN * 8), tu = new Float32Array(TN * 8), ti = []; for (let i = 0; i < TN - 1; i++) { const a = i * 2; ti.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  await br();
   const tg = new THREE.BufferGeometry(); tg.setAttribute('position', dyn(tp, 3)); tg.setAttribute('aC', dyn(tc, 4)); tg.setAttribute('aU', dyn(tu, 4)); tg.setIndex(ti);
+  await br();
   const trailMesh = new THREE.Mesh(tg, new THREE.ShaderMaterial({ uniforms: { uN: U.uN, uGlowC: U.uGlowC, uMid: U.uMid, uSunD: U.uSunD, uNight: U.uNight, uBio: U.uBio }, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
     vertexShader: 'attribute vec4 aC;attribute vec4 aU;varying vec4 vU;varying vec4 vC;void main(){vC=aC;vU=aU;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
     fragmentShader: `varying vec4 vU;varying vec4 vC;uniform sampler2D uN;uniform vec3 uGlowC,uMid,uSunD;uniform float uNight,uBio;${GLSL_SS}
@@ -93,6 +118,7 @@ export function createScenery(scene) {
         // под кружевом взбитая вода с пузырями: светлая и мягкая, а не тёмные дыры
         float aer=(1.-ss(.10,.92,rag))*exp(-age*.95)*.72*(.75+r2*.8)*ss(0.,.05,age);vec3 av=mix(uMid,uGlowC,.62)*mix(1.,1.15,uNight);vec3 c=mix(av,vC.rgb*mix(.78,1.06,l),foam);float a=max(foam*(.94-.16*age),aer)*vC.a;gl_FragColor=${lin('c', 'a')};}` }));
   trailMesh.frustumCulled = false; trailMesh.renderOrder = 3; scene.add(trailMesh); const trail = [], F = newFrame(); let tl = 0;
+  await br();
   const pushTrail = (w, x, v, wd, c, on) => { const p = trail[0]; if (p && p.w !== w) p.on = on = false; /* след не тянется с волны на волну */ tl += p ? Math.min(3, Math.abs(p.x - x) + 0.1) : 0.6; trail.unshift({ w, x, v, wd, c, on, t: 0, l: tl }); if (trail.length > TN) trail.pop(); };
   function stepTrail(dt) {
     trailMesh.visible = trail.length > 1; if (!trailMesh.visible) return;
@@ -106,14 +132,19 @@ export function createScenery(scene) {
   }
 
   // --- дождь: мягкие полоски ---
+  await br();
   const RN = 900, rg = new THREE.InstancedBufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, -1, 1, 0, 1, 1, 0], 3)); rg.setIndex([0, 1, 2, 1, 3, 2]); { const r = new Float32Array(RN * 3); for (let i = 0; i < r.length; i++) r[i] = Math.random(); rg.setAttribute('aR', new THREE.InstancedBufferAttribute(r, 3)); }
+  await br();
   const rain = new THREE.Mesh(rg, new THREE.ShaderMaterial({ uniforms: { uT: U.uT }, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: 'attribute vec3 aR;uniform float uT;varying vec2 vU;void main(){vU=position.xy;vec3 b=vec3(60.,36.,60.),p=(aR-.5)*b+vec3(-9.,-38.,7.)*uT-cameraPosition;p=mod(p+b*.5,b)-b*.5+cameraPosition;vec3 d=normalize(vec3(-9.,-38.,7.));vec3 e=normalize(cameraPosition-p),s=normalize(cross(d,e));p+=d*position.y*1.5+s*position.x*.014;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}', fragmentShader: 'varying vec2 vU;void main(){float a=max(1.-vU.x*vU.x,0.)*sin(clamp(vU.y,0.,1.)*3.14)*.26;gl_FragColor=vec4(vec3(.6,.7,.72),a);}' })); rain.frustumCulled = false; rain.renderOrder = 6; scene.add(rain);
 
+  await br();
   const CU = { ...U, uW: val(new THREE.Vector4()), uOpen: val(0), uRockC: val(raw('#3a3a63')), uCry: val(raw('#63f3e6')), uGoal: val(1e6) };
+  await br();
   const cave = new THREE.Group(); cave.visible = false; scene.add(cave); const GLSL_CAVE = `uniform vec4 uW;uniform float uOpen;uniform sampler2D uN;
     vec3 cv(float x,float t){float H=uW.x,a=(t*1.16-.08)*3.14159;float n=textureLod(uN,vec2(x*.0021,t*.9),3.).r-.5,m=textureLod(uN,vec2(x*.0092+.3,t*2.6),4.).r-.5,k=textureLod(uN,vec2(x*.034,t*8.),5.).r-.5;
       float R=1.+n*.75+m*.30+k*.09;float Wd=uW.w,sa=sin(a); /* Wd: насколько свод шире ради всех рядов арены */ vec2 e=vec2(1.25*H+(3.5*H*R+Wd)*cos(a),-3.+(2.75*H+Wd*.12)*(Wd>1.?sign(sa)*pow(abs(sa),.6):sa)*R);
       float s=sign(.5-t),u=min(abs(t-.5)*-2.+1.,1.);vec2 w=vec2(1.1*H+s*(3.1*H+Wd+H*(n*2.4+m*1.1+k*.35)+u*H*1.3),-4.+u*3.1*H*(1.+n*1.5));return vec3(x,mix(e.y,w.y,uOpen),mix(e.x,w.x,uOpen)+uW.y);}`;
+  await br();
   { const NX = 420, NT = 120, pos = [], idx = []; for (let i = 0; i <= NX; i++) { const u = i / NX, x = -170 + 900 * u ** 1.25; for (let j = 0; j <= NT; j++) { pos.push(x, j / NT, 0); if (i < NX && j < NT) { const a = i * (NT + 1) + j, b = a + NT + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); } } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: CU, side: THREE.DoubleSide, vertexShader: `${GLSL_CAVE} varying vec3 vP,vNn;varying float vT;void main(){float x=uW.z+position.x,t=position.y;vec3 p=cv(x,t);vNn=normalize(cross(cv(x,t+.004)-cv(x,t-.004),cv(x+.8,t)-cv(x-.8,t)));vP=p;vT=t;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
@@ -126,11 +157,13 @@ export function createScenery(scene) {
           else { float f=pow(texture2D(uN,q*vec2(1.1,.6)).g,5.)*ss(.40,.62,a.r); k+=vec3(1.8,.55,.10)*f*1.2; k+=vec3(1.,.28,.05)*exp(-max(vP.y,0.)*.10)*(.35+.4*b.r); }
           k+=uCry*.25*exp(-length(vP-uRider)*.10)*l; gl_FragColor=${lin('haze(k,E,dist)')}; }` })); m.frustumCulled = false; cave.add(m); }
   // друзы кристаллов вдоль стен: светятся, стоят через равные промежутки, поэтому хватает одной партии
+  await br();
   const cry = (() => { const N = 90, g = new THREE.CylinderGeometry(0, 1, 1, 6, 1), pr = new THREE.CylinderGeometry(0.72, 1, 1, 6, 1), pos = [], nor = []; for (const [q, y, h] of [[pr, 0.35, 0.7], [g, 0.85, 0.3]]) { const e = q.toNonIndexed(); if (q === g) e.scale(0.72, 1, 0.72); e.scale(1, h, 1); e.translate(0, y, 0); e.computeVertexNormals(); pos.push(...e.attributes.position.array); nor.push(...e.attributes.normal.array); }
     const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); ge.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); const ig = new THREE.InstancedBufferGeometry(); ig.setAttribute('position', ge.attributes.position); ig.setAttribute('normal', ge.attributes.normal); ig.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4)); ig.setAttribute('iB', new THREE.InstancedBufferAttribute(new Float32Array(N), 1)); ig.instanceCount = N;
     const m = new THREE.Mesh(ig, new THREE.ShaderMaterial({ uniforms: CU, side: THREE.DoubleSide, vertexShader: `${GLSL_CAVE} attribute vec4 iA;attribute float iB;varying vec3 vP,vNn;varying vec2 vC;void main(){vec3 b=cv(iA.x,iA.y),c=vec3(iA.x+iB*40.,.9*uW.x,1.25*uW.x+uW.y+clamp(b.z-uW.y,-uW.w,uW.w)),d=normalize(c-b),u=normalize(cross(d,vec3(1.,.13,.07))),v=cross(d,u);float L=iA.z;vec3 p=b+d*((position.y-.3)*L-2.)+(u*position.x+v*position.z)*L*.17;vNn=normalize(u*normal.x+d*normal.y+v*normal.z);vP=p;vC=vec2(iA.w,position.y);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
       fragmentShader: `varying vec3 vP,vNn;varying vec2 vC;uniform float uT;uniform sampler2D uN;uniform vec3 uCry;${GLSL_SS}${GLSL_SKY}
         void main(){vec3 E=cameraPosition-vP;float dist=length(E);E/=dist;vec3 N=normalize(vNn);if(dot(N,E)<0.)N=-N;vec3 b=mix(uCry,vec3(.74,.36,1.),vC.x);float f=pow(1.-max(dot(N,E),0.),2.),l=.5+.5*N.y;vec3 k=b*(.16+.42*l+.50*ss(.1,1.,vC.y))+b*f*.55+vec3(1.)*pow(max(dot(reflect(-E,N),normalize(vec3(.4,.8,.3))),0.),18.)*.5;k*=.88+.12*sin(uT*1.4+vC.x*30.);gl_FragColor=${lin('haze(k,E,dist)')};}` })); m.frustumCulled = false; m.userData.n = N; m.userData.b = null; cave.add(m); return m; })();
+  await br();
   const clamp01 = (v) => Math.max(0, Math.min(1, v)), cs = (k) => { const v = Math.sin(k * 127.1) * 43758.5; return v - Math.floor(v); };
   function setCave(s) { cave.visible = !!(s.cave || s.lava); CU.uOpen.value = s.lava ? 1 : 0; CU.uRockC.value.copy(raw(s.c.rock)); CU.uCry.value.copy(raw(s.c.glow)); CU.uGoal.value = s.cave ? s.goal : 1e6; cry.visible = !!s.cave; cave.userData.on = cave.visible; }
   function stepCave(w, x) { cave.visible = !!(cave.userData.on && w && w.trial); if (!cave.visible) return; const A9 = w.pr ? sea.waves.filter((q) => q.pr) : null, m9 = A9 && (A9.find((q) => q.lane === 0) || w), H = m9 ? m9.H0 : w.H0, z0 = m9 ? m9.Z + bend(m9, x) : w.Z + bend(w, x); /* на арене свод стоит над средним рядом и не прыгает за доской */ CU.uW.value.set(H, z0, Math.round(x / 4) * 4, m9 ? Math.max(0, (Math.max(...A9.map((q) => Math.abs(q.lane))) * 2 + 1.25) * m9.Ef - 3.1 * H) : 0); if (!cry.visible) return; const step = 7, b = Math.floor((x - 60) / step); if (cry.userData.b === b) return; cry.userData.b = b; const A = cry.geometry.attributes.iA, B = cry.geometry.attributes.iB;
@@ -138,28 +171,35 @@ export function createScenery(scene) {
     A.needsUpdate = B.needsUpdate = true; }
 
 
+  await br();
   const hemi = new THREE.HemisphereLight(0xffffff, 0x336677, 1.5), sun = new THREE.DirectionalLight(0xffffff, 2.4); scene.add(hemi, sun, sun.target); scene.fog = new THREE.FogExp2(0xffffff, 0.002);
-  for (const o of [points, trailMesh, rain, beam]) o.layers.set(1); const nature = (setU(U), createNature(W, U, T)), ground = createLand(W, U, T); let shR = 9;
+  await br();
+  for (const o of [points, trailMesh, rain, beam]) o.layers.set(1); const nature = (setU(U), await createNature(W, U, T, moist, br)), ground = await createLand(W, U, T, br); let shR = 9;
+  await br();
   let spot = null, flash = 0, nextFlash = 5, fill = 1; const tmp = new THREE.Vector3(), cc = {}, near = [], me = new THREE.Vector3(), PALN = ['uTop', 'uHor', 'uSunC', 'uDeep', 'uMid', 'uGlowC', 'uFoam'], cL = (c, v) => c.setRGB(v.x, v.y, v.z).convertSRGBToLinear();
   // кит падает боком: стена воды в обе стороны и пелена пены
+  await br();
   const WHT = new THREE.Vector3(0.98, 0.90, 0.88);
+  await br();
   const boom = (x, z, k) => { for (let i = 0; i < 150 * k; i++) { const a = Math.random() * 6.283, q = 4 + Math.random() * 9 * k; spray(x + Math.cos(a) * 5, 0.4, z + Math.sin(a) * 2.6, Math.cos(a) * q * 1.3, 4 + Math.random() * 12 * k, Math.sin(a) * q, 0.25 + Math.random() * 0.9, 1.6 + Math.random() * 0.9, WHT, 0.75, 9, 0.35); } for (let i = 0; i < 40 * k; i++) { const a = Math.random() * 6.283, q = 3 + Math.random() * 6 * k; splash.clump(x + Math.cos(a) * 5, 0.6, z + Math.sin(a) * 2.6, Math.cos(a) * q, 6 + Math.random() * 10 * k, Math.sin(a) * q, 0.7 + Math.random() * 1.3 * k, 1.6 + Math.random() * 0.6, WHT, 0.95, 9, 1.0); } for (let i = 0; i < 18 * k; i++) spray(x + (Math.random() - 0.5) * 16, 0.8, z + (Math.random() - 0.5) * 9, (Math.random() - 0.5) * 5, 1.5 + Math.random() * 2, (Math.random() - 0.5) * 5, 2.5 + Math.random() * 3, 3.2, mistC, 0.16, 0.8, 0.9); };
+  await br();
   const api = {
-    U, env, W, T, FL: water.FL, nature, ripple, spray, splash, foamC, sun, hemi, pushTrail, clearTrail: () => { trail.length = 0; }, setPx: (h) => { pUni.uPx.value = h; }, onThunder: null, wh, whale, boats, light, pl: 0,
+    U, env, W, T, moist, FL: water.FL, nature, ripple, spray, splash, foamC, sun, hemi, pushTrail, clearTrail: () => { trail.length = 0; }, setPx: (h) => { pUni.uPx.value = h; }, onThunder: null, wh, whale, boats, light, pl: 0,
     setFill(k) { fill = k; }, setChop(v) { U.uChop.value = v; sea.chop = v; }, clearSpray() { life.fill(0); pp.fill(-9999); }, setFrame(a, ox, oz) { fr.set(a, ox, oz); frameTo(); },
     // повернуть и сдвинуть всё, что живёт в системе волны: старая точка (x0,z0) становится (x1,z1)
     turn(d, x0, z0, x1, z1) { const c = Math.cos(d), s = Math.sin(d); for (let i = 0; i < PN; i++) { if (life[i] <= 0) continue; const k = i * 3, x = pp[k] - x0, z = pp[k + 2] - z0, a = vel[k], b = vel[k + 2]; pp[k] = c * x - s * z + x1; pp[k + 2] = s * x + c * z + z1; vel[k] = c * a - s * b; vel[k + 2] = s * a + c * b; } trail.length = 0; const x = wh.x - x0, z = wh.z - z0; wh.x = c * x - s * z + x1; wh.z = s * x + c * z + z1; wh.a += d; wh.jump = null; camP.set(1e9, 0, 0); },
     setSpot(s) {
-      spot = s; env.frozen = !s.world; env.live = null; if (!s.world) { env.setTime(s.tod ?? (s.night ? 23 : 10)); env.set(s.sky || (s.storm ? 'storm' : 'clear'), true); }
+      spot = s; /* isle: свободное море живёт по часам и погоде острова */ env.frozen = !s.world && !s.isle; env.live = null; if (!s.world && !s.isle) { env.setTime(s.tod ?? (s.night ? 23 : 10)); env.set(s.sky || (s.storm ? 'storm' : 'clear'), true); }
       U.uBio.value = s.glow || 0; U.uVolc.value = s.volcano || 0; U.uLava.value = s.lava || 0; setCave(s); U.uFlash.value = 0; flash = 0; U.uH.value = s.H; fill = 1; this.setFrame(...(s.frame || [0, 0, -498])); if (!s.world) this.setChop(s.chop); this.clearSpray(); env.fresh(); this.apply(0);
     },
     apply(dt) { // сутки и погода → все цвета сцены
-      env.step(dt); const s = spot, c = s.c; for (const n of PALN) U[n].value.copy(env.C[n]); if (!s.world) for (const [k, v] of [['uDeep', c.deep], ['uMid', c.mid], ['uGlowC', c.glow], ['uFoam', c.foam], ['uTop', c.top], ['uHor', c.hor], ['uSunC', c.sun]]) { const q = U[k].value.copy(raw(v)); if (env.live) { const a = env.live.C[k], b = env.C[k]; for (const n of ['x', 'y', 'z']) q[n] *= Math.max(this.plank && k !== 'uTop' && k !== 'uHor' ? 0.72 : 0.25, Math.min(1.7, (b[n] + 0.04) / (a[n] + 0.04))); } } else this.setChop(env.cur.chop * 0.85);
-      if (!s.world) { const L = env.live, dy = L ? env.sunW.y - L.y : 0; env.sunW.set(...s.sunDir).normalize(); if (L) { env.sunW.y = Math.max(0.035, env.sunW.y + dy * 0.8); env.sunW.normalize(); this.setChop(s.chop * (0.6 + 0.4 * env.cur.chop / L.chop)); } env.aim(); U.uNight.value = Math.max(0, Math.min(1, (s.night || 0) + (L ? env.night - L.night : 0))); U.uStorm.value = L ? Math.max((s.storm || 0) * (0.4 + 0.6 * env.cur.rain), env.cur.rain * 0.9) : s.storm || 0; U.uFog.value = s.fog * 0.75 * (L ? Math.min(3, Math.max(0.5, env.cur.fog / L.fog)) : 1); } else { U.uNight.value = env.night; U.uStorm.value = env.cur.rain * 0.9; U.uFog.value = env.cur.fog; } this.pl = s.world ? env.night * (0.75 + 0.25 * (1 - env.cur.gray)) : this.plank || 0; if (!s.world && this.plank) { U.uBio.value = Math.max(s.glow || 0, 0.2 * this.plank); U.uDeep.value.multiplyScalar(1.25); U.uMid.value.multiplyScalar(1.45); U.uGlowC.value.multiplyScalar(1.35); } else if (!s.world) U.uBio.value = s.glow || 0; U.uPl.value = this.pl;
+      env.step(dt); const s = spot, c = s.c, sky = s.world || s.isle; for (const n of PALN) U[n].value.copy(env.C[n]); if (s.isle) this.setChop(s.chop * (0.6 + 0.4 * env.cur.chop / WEATHER.swell.chop)); else if (!s.world) for (const [k, v] of [['uDeep', c.deep], ['uMid', c.mid], ['uGlowC', c.glow], ['uFoam', c.foam], ['uTop', c.top], ['uHor', c.hor], ['uSunC', c.sun]]) { const q = U[k].value.copy(raw(v)); if (env.live) { const a = env.live.C[k], b = env.C[k]; for (const n of ['x', 'y', 'z']) q[n] *= Math.max(this.plank && k !== 'uTop' && k !== 'uHor' ? 0.72 : 0.25, Math.min(1.7, (b[n] + 0.04) / (a[n] + 0.04))); } } else this.setChop(env.cur.chop * 0.85);
+      if (s.isle) { const w = env.sunW, y = w.y, k = Math.sqrt(1 - y * y) / Math.hypot(s.sunDir[0], s.sunDir[2]); w.set(s.sunDir[0] * k, y, s.sunDir[2] * k); } /* высота солнца островная, сторона прежняя: впереди доски */
+      if (!sky) { const L = env.live, dy = L ? env.sunW.y - L.y : 0; env.sunW.set(...s.sunDir).normalize(); if (L) { env.sunW.y = Math.max(0.035, env.sunW.y + dy * 0.8); env.sunW.normalize(); this.setChop(s.chop * (0.6 + 0.4 * env.cur.chop / L.chop)); } env.aim(); U.uNight.value = Math.max(0, Math.min(1, (s.night || 0) + (L ? env.night - L.night : 0))); U.uStorm.value = L ? Math.max((s.storm || 0) * (0.4 + 0.6 * env.cur.rain), env.cur.rain * 0.9) : s.storm || 0; U.uFog.value = s.fog * 0.75 * (L ? Math.min(3, Math.max(0.5, env.cur.fog / L.fog)) : 1); } else { U.uNight.value = env.night; U.uStorm.value = env.cur.rain * 0.9; U.uFog.value = env.cur.fog; } this.pl = sky ? env.night * (0.75 + 0.25 * (1 - env.cur.gray)) : this.plank || 0; if (!sky && this.plank) { U.uBio.value = Math.max(s.glow || 0, 0.2 * this.plank); U.uDeep.value.multiplyScalar(1.25); U.uMid.value.multiplyScalar(1.45); U.uGlowC.value.multiplyScalar(1.35); } else if (!s.world) U.uBio.value = s.glow || 0; U.uPl.value = this.pl;
       const w = env.sunW, d = U.uSunD.value.set(fr.c * w.x + fr.s * w.z, w.y, -fr.s * w.x + fr.c * w.z); void d; foamC.copy(U.uFoam.value).multiplyScalar(1 - 0.12 * U.uNight.value * (1 - U.uBio.value)); if (this.pl > 0.05) { foamC.x *= 1 - 0.2 * this.pl; foamC.y *= 1 + 0.08 * this.pl; foamC.z *= 1 + 0.2 * this.pl; } mistC.copy(foamC).lerp(U.uGlowC.value, 0.18);
-      hemi.intensity = (s.world ? env.amb : s.amb) * fill * 0.42; scene.environmentIntensity = 0.95 * fill; cL(hemi.color, U.uHor.value).lerp(WHITE, 0.45); cL(hemi.groundColor, U.uMid.value); cL(sun.color, U.uSunC.value); const lk = env.live && !s.world ? Math.max(0.3, Math.min(1.6, env.light / env.live.light)) : 1; sun.intensity = s.world ? env.light : s.light * lk; if (this.menu) { sun.color.lerp(WHITE, 0.55); hemi.color.lerp(WHITE, 0.35); sun.intensity = Math.max(sun.intensity, 1.5) * (1 - 0.25 * U.uNight.value); }
+      hemi.intensity = (sky ? env.amb : s.amb) * fill * 0.42; scene.environmentIntensity = 0.95 * fill; cL(hemi.color, U.uHor.value).lerp(WHITE, 0.45); cL(hemi.groundColor, U.uMid.value); cL(sun.color, U.uSunC.value); const lk = env.live && !sky ? Math.max(0.3, Math.min(1.6, env.light / env.live.light)) : 1; sun.intensity = sky ? env.light : s.light * lk; if (this.menu) { sun.color.lerp(WHITE, 0.55); hemi.color.lerp(WHITE, 0.35); sun.intensity = Math.max(sun.intensity, 1.5) * (1 - 0.25 * U.uNight.value); }
     },
-    paint(R, t, cam) { if (W.visible) nature.lod(cam); env.paint(R, t); (this.ibl ||= createIBL(R, scene, U)).step(spot?.world ? env.tod : 100 + (spot?.id || '').length, env.cur.gray, U.uUnder.value > 0.5, Math.atan2(fr.s, fr.c)); ripple.step(R, this.rdt || 0.016, wx(U.uRider.value.x, U.uRider.value.z), wz(U.uRider.value.x, U.uRider.value.z)); },
+    paint(R, t, cam) { if (W.visible) nature.lod(cam); env.paint(R, t); (this.ibl ||= createIBL(R, scene, U)).step(spot?.world || spot?.isle ? env.tod : 100 + (spot?.id || '').length, env.cur.gray, U.uUnder.value > 0.5, Math.atan2(fr.s, fr.c)); ripple.step(R, this.rdt || 0.016, wx(U.uRider.value.x, U.uRider.value.z), wz(U.uRider.value.x, U.uRider.value.z)); },
     update(dt, t, cam, rPos, primary, under) {
       this.rdt = dt; this.apply(dt); const uw = cam.position.y < seaY(cam.position.x, cam.position.z) - 0.02 && T.at(wx(cam.position.x, cam.position.z), wz(cam.position.x, cam.position.z)) < 0.3; under = under || uw; U.uT.value = sea.t; { const h9 = env.tod, dawn = ssj(4.6, 6, h9) * (1 - ssj(7.2, 9.6, h9)); U.uMist.value = under || spot.cave ? 0 : 0.0011 * (0.10 + dawn + 0.35 * env.night + 1.6 * (env.kind === 'fog' ? 1 : 0) + 0.5 * U.uStorm.value); } U.uX.value = Math.round(rPos.x * 2) / 2; U.uRider.value.copy(rPos); U.uUnder.value = under ? 1 : 0; const ds = Math.exp(Math.min(0, rPos.y) * 0.05); cL(scene.fog.color, under ? tmp.copy(U.uDeep.value).multiplyScalar(0.5).addScaledVector(U.uMid.value, 0.4 * ds) : U.uHor.value); scene.fog.density = under ? 0.030 : U.uFog.value * 0.8;
       me.set(wx(rPos.x, rPos.z), rPos.y, wz(rPos.x, rPos.z)); T.follow(wx(cam.position.x, cam.position.z), wz(cam.position.x, cam.position.z)); W.visible = !spot.cave && !spot.race; /* с трассы островов не видно, не рисуем */ if (W.visible) nature.update(dt, t, me, under, !!primary); stepCave(primary, rPos.x); const rainy = spot.world || env.live ? env.cur.rain > 0.25 : !!spot.storm; rain.visible = rainy && !under; beam.material.uniforms.uA.value = 0.9 * U.uNight.value + 0.4 * U.uStorm.value; beam.visible = !under && beam.material.uniforms.uA.value > 0.05;

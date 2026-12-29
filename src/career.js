@@ -67,7 +67,7 @@ export const newCareer = () => ({ on: false, el: null, els: [], won: {}, rep: 0,
 // сохранения версий 5 и 6: лёд и прилив стали водой, ветер стал землёй и оставил артефакт
 const MOVED = { ice: 'water', tide: 'water', wind: 'earth' };
 export function loadCareer(c) { const n = newCareer(), r = { ...n, ...c, parts: { ...n.parts, ...(c && c.parts) } }; if (r.els.some((e) => MOVED[e]) || MOVED[r.el]) { r.arts = { ...(r.arts || {}) }; if (r.els.includes('wind')) { r.arts.aeol = 1; r.worn = ['aeol']; } r.els = [...new Set(r.els.map((e) => MOVED[e] || e))]; r.el = MOVED[r.el] || r.el; } return r; }
-export function raceSpot(ev) { const T = typeof ev.track === 'string' ? TRACKS[ev.track] : ev.track, s = SPOTS.find((q) => q.id === T.theme); return { ...s, id: 'race', name: T.name, trial: 1, race: ev, world: 0, legends: null, goal: 0, chop: Math.min(s.chop, 0.5), H: T.H, frame: null }; }
+export function raceSpot(ev) { const T = typeof ev.track === 'string' ? TRACKS[ev.track] : ev.track, s = SPOTS.find((q) => q.id === T.theme); return { ...s, id: 'race', name: T.name, trial: 1, race: ev, world: 0, isle: ev.wild === 'sea' ? 1 : 0, legends: null, goal: 0, chop: Math.min(s.chop, 0.5), H: T.H, frame: null }; }
 // реплики между событиями: [кто, что]. after: после победы, before: перед первым показом
 export const STORY = {
   start: [['Тик', 'О, живой! Ома сказала, ты приехал кататься. А волн нет: море второй срок молчит.'], ['Тик', 'Но у меня есть одна заводь. Бери доску, проверим руки.']],

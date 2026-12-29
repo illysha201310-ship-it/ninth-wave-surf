@@ -23,17 +23,17 @@ export async function image(k) { // картинка для земли: a/имя
   await again(() => script(k)); const d = bytes(window.__A[k]), b = new Blob([d], { type: d[0] === 0x52 ? 'image/webp' : 'image/jpeg' }); delete window.__A[k]; return createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
 }
 
-const NEED = ['uTop', 'uHor', 'uSunC', 'uSunD', 'uDeep', 'uMid', 'uNight', 'uStorm', 'uFlash', 'uFog', 'uMist', 'uUnder', 'uDk', 'uFr', 'uDA', 'uDB', 'uN', 'uT', 'uPl'];
+const NEED = ['uTop', 'uHor', 'uSunC', 'uSunD', 'uDeep', 'uMid', 'uNight', 'uStorm', 'uFlash', 'uFog', 'uMist', 'uUnder', 'uDk', 'uFr', 'uDA', 'uDB', 'uN', 'uT', 'uPl', 'uLamp', 'uCav', 'uMo', 'uMoC'];
 let UU = null; export const setU = (U) => { UU = U; };
 // из материала GLB делаем игровой. move: ветер, thin: просвет листа, skin: мягкая кожа, wet: 0..1, paint: своё
-export function pbr(src, { move = '', thin = 0, skin = 0, wet = 0, paint = '', far = 0, tint = 0, rough = null, env = 1, glow = '', hero = 0 } = {}) {
+export function pbr(src, { move = '', thin = 0, skin = 0, wet = 0, paint = '', far = 0, tint = 0, rough = null, env = 1, glow = '', hero = 0, vdecl = '', fdecl = '' } = {}) {
   const m = src.clone(); m.side = thin ? THREE.DoubleSide : m.side; m.envMapIntensity = env; if (rough !== null) m.roughness = rough; if (m.normalMap) m.normalScale.set(1, 1);
   m.onBeforeCompile = (s) => {
     for (const k of NEED) s.uniforms[k] = UU[k];
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;uniform float uT;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;uniform float uT;' + vdecl)
       .replace('#include <begin_vertex>', `vec3 p=position; ${move ? `vec3 o=vec3(0.);\n#ifdef USE_INSTANCING\no=instanceMatrix[3].xyz;\n#endif\n${move}` : ''} vec3 transformed=p;`)
       .replace('#include <fog_vertex>', `vec4 wp0=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nwp0=instanceMatrix*wp0;\n#endif\nvWP=(modelMatrix*wp0).xyz;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP;uniform sampler2D uN;uniform float uT,uPl;${GLSL_SS}${GLSL_SKY}${GLSL_CAUS}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP;uniform sampler2D uN;uniform float uT,uPl;${GLSL_SS}${GLSL_SKY}${GLSL_CAUS}${fdecl}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${paint}${tint ? 'float ty=vWP.y;' : ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${glow ? `totalEmissiveRadiance+=${glow};` : ''}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${wet ? `float wl=ss(.55,.05,vWP.y+.25*texture2D(uN,vWP.xz*.21).r)*${wet.toFixed(2)};roughnessFactor=mix(roughnessFactor,.22,wl);diffuseColor.rgb*=1.-.42*wl;` : ''}`)

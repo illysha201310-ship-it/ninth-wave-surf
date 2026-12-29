@@ -1,4 +1,5 @@
 // Доски: форма, рисунок, характер
+import { INLAY } from './forge.js';
 import * as THREE from '../vendor/three.module.js';
 import { paintBoard, PAINTS } from './paint.js';
 
@@ -41,14 +42,15 @@ export const half = (b, t) => width(outline(b), t) * b.w; // половина ш
 // контур сверху для значков: cx, cy центр, k точек на метр, нос вверх
 export function plan(b, cx, cy, k) { const ol = outline(b), sw = swal(b), P = [], N = 34; for (const m of [1, -1]) for (let i = 0; i <= N; i++) { const t = m > 0 ? i / N : 1 - i / N; P.push([cx + m * width(ol, t) * b.w * k, cy - (t - 0.5) * b.len * k]); } if (sw) P.push([cx, cy + (0.5 * b.len - 0.24) * k]); return 'M' + P.map((p) => p.map((v) => v.toFixed(2)).join(' ')).join('L') + 'Z'; }
 function shell(b) {
-  const NI = 72, NJ = 40, pos = [], uv = [], idx = [], ol = outline(b), sw = swal(b);
+  const NI = 72, NJ = 40, pos = [], uv = [], idx = [], ol = outline(b), sw = swal(b), bite = ((b.d && b.d.df) || []).filter((q) => q.k === 'chip' && !(q.f >= 0.5)); // открытый скол выгрызает кант
   for (let i = 0; i <= NI; i++) {
     const t = i / NI, w = width(ol, t) * b.w, th = 0.034 * (b.th || 1) * Math.min(1, 0.35 + 3 * Math.min(t + 0.1, 1 - t));
     for (let j = 0; j <= NJ; j++) {
       const a = j / NJ * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
       let x = (t - 0.5) * b.len;
       if (sw) x += 0.24 * Math.max(0, 1 - t / 0.16) * (1 - Math.min(1, Math.abs(c) * 1.25)); // хвост ласточкой
-      pos.push(x, rocker(b, x) + Math.sign(s) * Math.pow(Math.abs(s), 0.6) * th, c * w);
+      let cut = 1; if (Math.abs(c) > 0.45) for (const q of bite) if (c * q.y < 0) cut -= 0.2 * Math.exp(-(((t - q.a) * b.len / 0.05) ** 2)) * (Math.abs(c) - 0.45) / 0.55;
+      pos.push(x, rocker(b, x) + Math.sign(s) * Math.pow(Math.abs(s), 0.6) * th, c * w * cut);
       const top = j <= NJ / 2; uv.push(t, top ? 0.505 + 0.49 * (c + 1) / 2 : 0.005 + 0.49 * (c + 1) / 2);
       if (i < NI && j < NJ) { const p = i * (NJ + 1) + j, q = p + NJ + 1; idx.push(p, q, p + 1, q, q + 1, p + 1); }
     }
@@ -130,11 +132,25 @@ const PAINT = {
 const cv = (k = 2) => { const c = document.createElement('canvas'); c.width = 1024 * k; c.height = 512 * k; const x = c.getContext('2d', { willReadFrequently: k === 1 }); x.scale(k, k); x.fillStyle = '#000'; x.fillRect(0, 0, 1024, 512); return x; };
 
 const cache = {}, skins = {};
+// материал прячем от перечисления: clone() копирует userData через JSON и иначе кодирует весь холст доски в картинку
+const own9 = (G, m) => Object.defineProperty(G.userData, 'mat', { value: m, enumerable: false, configurable: true });
 // краска своей доски: одно полотно на рисунок, пока меняются только размеры, оно не перерисовывается
-function skin(d) { const k = d.art + d.mat + d.c.join(); if (skins[k]) return skins[k]; let sd = 11; const R = () => ((sd = (sd * 16807) % 2147483647) / 2147483647), c = cv(2), e = cv(1); paintBoard(d, c, e, R); const t = new THREE.CanvasTexture(c.canvas); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; const em = PAINTS[d.art] && PAINTS[d.art].em; let et = null; if (em) { et = new THREE.CanvasTexture(e.canvas); et.colorSpace = THREE.SRGBColorSpace; } const L = Object.keys(skins); if (L.length > 6) { const o = skins[L[0]]; o.t.dispose(); if (o.et) o.et.dispose(); delete skins[L[0]]; } return (skins[k] = { t, et }); }
+// изъяны видны на самой доске: открытый тёмный, починенный с янтарной латкой
+// царапины и потёртости: только вид. [место, поперёк, 0 палуба / 1 дно, сила, зерно]
+function scuffs(c, L) { for (const [a, y, side, s, seed] of L || []) { let z = seed * 97 + 13; const R = () => ((z = (z * 16807) % 2147483647) / 2147483647), X = a * 1024, Y = (side ? 384 : 128) + y * 112, n = 3 + Math.round(5 * s); c.save(); c.beginPath(); c.rect(0, side ? 256 : 0, 1024, 256); c.clip(); c.lineCap = 'round'; R(); const tilt = (R() - 0.5) * 0.7; for (let i = 0; i < n; i++) { const l = (26 + 90 * s) * (0.4 + 0.6 * R()), x = X + (R() - 0.5) * 60 * s - l / 2, yy = Y + (R() - 0.5) * 46 * s, t = tilt + (R() - 0.5) * 0.16; for (const [o, w, col] of [[1.4, 2.6, `rgba(52,28,14,${0.22 + 0.2 * s})`], [0, 1.3 + 1.6 * s * R(), `rgba(255,246,226,${0.4 + 0.35 * s})`]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x, yy + o); c.quadraticCurveTo(x + l / 2, yy + l * t / 2 + o + 3 * (R() - 0.5), x + l, yy + l * t + o); c.stroke(); } } c.restore(); } }
+function marks(c, L, R) { for (const q of L || []) { for (const mid of q.k === 'chip' ? [128, 384] : [128]) { const x = q.a * 1024, y = mid + q.y * 112, ok = q.f >= 0.5; c.lineCap = 'round'; if (q.k === 'crack') { for (const [w, col] of ok ? [[13, '#8a5218'], [8, '#e8a640']] : [[11, '#3a1c0c'], [5, '#0e0502']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); for (let i = -8; i <= 8; i++) c.lineTo(x + i * 14, y + 9 * Math.sin(i * 0.9 + q.a * 40) + 5 * Math.sin(i * 2.3)); c.stroke(); } } else { const r = q.k === 'burn' ? 40 : 27, P = Array.from({ length: 22 }, (_, i) => [Math.cos(i / 22 * 6.283) * r * (0.85 + 0.35 * R()) * 1.3, Math.sin(i / 22 * 6.283) * r * (0.8 + 0.35 * R()) * 0.7]), b = (s, col) => { c.fillStyle = col; c.beginPath(); for (const p of P) c.lineTo(x + p[0] * s, y + p[1] * s); c.fill(); }; if (q.k === 'burn') { b(1.1, ok ? 'rgba(90,48,20,.16)' : 'rgba(40,18,8,.75)'); if (!ok) b(0.6, 'rgba(14,6,2,.8)'); } else { b(1.15, ok ? '#8a5218' : '#4a2410'); b(0.92, ok ? '#e8a640' : '#1c0b04'); } } } } }
+const keyOf = (d) => d.art + d.mat + d.c.join() + JSON.stringify([d.df || 0, d.sc || 0]);
+function skin(d) { const k = keyOf(d); if (skins[k]) return skins[k]; let sd = 11; const R = () => ((sd = (sd * 16807) % 2147483647) / 2147483647), c = cv(2), e = cv(1); paintBoard(d, c, e, R); scuffs(c, d.sc); marks(c, d.df, R); const t = new THREE.CanvasTexture(c.canvas); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; const em = PAINTS[d.art] && PAINTS[d.art].em; let et = null; if (em) { et = new THREE.CanvasTexture(e.canvas); et.colorSpace = THREE.SRGBColorSpace; } const L = Object.keys(skins); if (L.length > 6) { const o = skins[L[0]]; o.t.dispose(); if (o.et) o.et.dispose(); delete skins[L[0]]; } return (skins[k] = { t, et, c }); }
+// полотно доски для окон: верхняя половина палуба, нос справа
+export const face = (d) => skin(d).c.canvas;
+// новый след на уже стоящей доске: дорисовываем поверх, не собирая её заново. deep: появился изъян, меняется и форма
+export function scar(b, deep) {
+  const G = cache[b.id], m = G && G.userData.mat; if (!m || !b.own) return; const k = Object.keys(skins).find((q) => skins[q].t === m.map); if (!k) return; const s = skins[k], d = b.d; delete skins[k]; skins[keyOf(d)] = s;
+  if (deep) { marks(s.c, d.df.slice(-1), Math.random); const o = G.children[0]; o.geometry.dispose(); o.geometry = shell(b); } else scuffs(s.c, (d.sc || []).slice(-1)); s.t.needsUpdate = true;
+}
 const FIN = { 1: [[-0.32, 0, 1.45]], 2: [[-0.28, 0.5, 1.1], [-0.28, -0.5, 1.1]], 3: [[-0.36, 0, 1], [-0.26, 0.55, 1], [-0.26, -0.55, 1]], 4: [[-0.25, 0.58, 1], [-0.25, -0.58, 1], [-0.35, 0.34, 0.85], [-0.35, -0.34, 0.85]] };
 let finG = null; const finGeo = () => finG ||= (() => { const s = new THREE.Shape(); s.moveTo(0, 0); s.quadraticCurveTo(-0.05, -0.12, -0.17, -0.2); s.quadraticCurveTo(-0.13, -0.08, -0.15, 0); return new THREE.ExtrudeGeometry(s, { depth: 0.012, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.003, bevelSegments: 2, curveSegments: 24 }); })();
-function ownBoard(b) { const G = new THREE.Group(), s = skin(b.d), M = { wood: [0.62, 0], foam: [0.85, 0], carbon: [0.24, 0.35], glass: [0.08, 0.05] }[b.mat] || [0.5, 0], m = new THREE.MeshPhysicalMaterial({ map: s.t, roughness: M[0], metalness: M[1], clearcoat: b.mat === 'foam' ? 0 : 0.7, clearcoatRoughness: 0.12 }); if (s.et) { m.emissiveMap = s.et; m.emissive.set(0xffffff); m.emissiveIntensity = 0.9; } if (b.opacity) { m.transparent = true; m.opacity = b.opacity; } G.add(new THREE.Mesh(shell(b), m)); G.userData.mat = m; const fm = new THREE.MeshPhysicalMaterial({ color: b.d.c[1], roughness: 0.3, clearcoat: 0.6 }); for (const [x, z, k] of FIN[b.fins] || FIN[3]) { const f = new THREE.Mesh(finGeo(), fm); f.scale.setScalar(k); f.position.set(x * b.len + 0.08, rocker(b, x * b.len) - 0.02, z * b.w); G.add(f); } return G; }
+function ownBoard(b) { const G = new THREE.Group(), s = skin(b.d), M = { wood: [0.62, 0], foam: [0.85, 0], carbon: [0.24, 0.35], glass: [0.08, 0.05] }[b.mat] || [0.5, 0], m = new THREE.MeshPhysicalMaterial({ map: s.t, roughness: M[0], metalness: M[1], clearcoat: b.mat === 'foam' ? 0 : 0.7, clearcoatRoughness: 0.12 }); if (s.et) { m.emissiveMap = s.et; m.emissive.set(0xffffff); m.emissiveIntensity = 0.9; } if (b.opacity) { m.transparent = true; m.opacity = b.opacity; } G.add(new THREE.Mesh(shell(b), m)); own9(G, m); { const I = b.d && INLAY[b.d.inl]; if (I) { const X = b.len * 0.20, y = rocker(b, X) + 0.034 * (b.th || 1) + 0.002, q = new THREE.Mesh(new THREE.SphereGeometry(0.052, 24, 12), new THREE.MeshPhysicalMaterial({ color: I.c, roughness: 0.1, clearcoat: 1, emissive: I.c, emissiveIntensity: b.d.inl === 'moon' ? 0.9 : 0.4 })), o = new THREE.Mesh(new THREE.TorusGeometry(0.056, 0.008, 10, 32).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#d9a441', roughness: 0.3, metalness: 0.7 })); q.scale.y = 0.26; q.position.set(X, y, 0); o.position.set(X, y, 0); G.add(q, o); } } const fm = new THREE.MeshPhysicalMaterial({ color: b.d.c[1], roughness: 0.3, clearcoat: 0.6 }); for (const [x, z, k] of FIN[b.fins] || FIN[3]) { const f = new THREE.Mesh(finGeo(), fm); f.scale.setScalar(k); f.position.set(x * b.len + 0.08, rocker(b, x * b.len) - 0.02, z * b.w); G.add(f); } return G; }
 export function makeBoard(b) {
   if (cache[b.id]) return cache[b.id];
   if (b.own) { for (const k in cache) if (k.startsWith('own') && +k.slice(3) < +b.id.slice(3) - 6) { cache[k].children[0].geometry.dispose(); delete cache[k]; } return (cache[b.id] = ownBoard(b)); }
@@ -144,7 +160,7 @@ export function makeBoard(b) {
   const m = new THREE.MeshStandardMaterial({ map: tex, roughness: b.id === 'wood' ? 0.7 : 0.45, metalness: 0.05 });
   if (b.emissive || b.id === 'ice') { const et = new THREE.CanvasTexture(e.canvas); et.colorSpace = THREE.SRGBColorSpace; m.emissiveMap = et; m.emissive.set(0xffffff); m.emissiveIntensity = b.emissive || 1; }
   if (b.opacity) { m.transparent = true; m.opacity = b.opacity; }
-  G.add(new THREE.Mesh(shell(b), m)); G.userData.mat = m;
+  G.add(new THREE.Mesh(shell(b), m)); own9(G, m);
   // плавники
   const fs = new THREE.Shape(); fs.moveTo(0, 0); fs.quadraticCurveTo(-0.05, -0.12, -0.17, -0.2); fs.quadraticCurveTo(-0.13, -0.08, -0.15, 0);
   const fg = new THREE.ExtrudeGeometry(fs, { depth: 0.012, bevelEnabled: false, curveSegments: 24 }), fm = new THREE.MeshStandardMaterial({ color: b.trail, roughness: 0.4 });

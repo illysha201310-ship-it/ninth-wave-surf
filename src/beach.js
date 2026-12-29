@@ -20,7 +20,7 @@ export function createBeach(scene, U, spray) {
           vec4 n1=texture2D(uN,vW.xz*.021),n2=texture2D(uN,vW.xz*.17),n3,n4; {vec2 p1=mat2(.80,-.60,.60,.80)*vW.xz,p2=mat2(.38,.92,-.92,.38)*vW.xz; float fr2=exp(-length(vViewPosition)*.10); n3=mix(vec4(.5),(texture2D(uN,p1*.53)+texture2D(uN,p2*.79))*.5,.95); n4=mix(vec4(.5),(texture2D(uN,p1*2.13)+texture2D(uN,p2*3.37))*.5,fr2);}
           float run=.26*sin(uT*.55+vW.x*.035)+.16*sin(uT*.83+1.7-vW.x*.06)+(n1.r-.5)*.5+(n2.r-.5)*.10+.12,d=run-vW.y,w=fwidth(d);
           float dry=smoothstep(.35,.95,vW.y+(n2.r-.5)*.25); gWet=1.-dry; gFilm=smoothstep(-w,w+.012,d);
-          gFoam=smoothstep(-w,.012+w,d)*(1.-smoothstep(.03,.12,d))+smoothstep(.0,.2,d)*smoothstep(.62,.86,n2.g*.75+n3.g*.35)*(1.-smoothstep(.3,.9,d))*.8;
+          gFoam=smoothstep(-w,.012+w,d)*(1.-smoothstep(.03,.12,d))+smoothstep(.0,.2,d)*smoothstep(.72,.98,n2.g*.75+n3.g*.35)*(1.-smoothstep(.2,.6,d))*.4;
           vec3 sc=uSand*(.80+.16*n1.r+.14*(n3.r-.5)+.22*(n4.r-.5)); sc=pow(max(sc,0.),vec3(2.2)); sc*=mix(vec3(1.),vec3(.42,.40,.42),gWet);
           sc=mix(sc,mix(sc*.75,pow(uMid,vec3(2.2)),.45),gFilm*smoothstep(0.,.5,d)); vec3 fc=pow(uFoam,vec3(2.2))*(1.+uBio*1.6+uLava*2.);sc=mix(sc,fc,clamp(gFoam,0.,1.)*.92); diffuseColor.rgb=sc; float ed=(n2.r-.5)*7.; diffuseColor.a=(1.-smoothstep(17.,27.,abs(vW.x)+ed))*(1.-smoothstep(9.,16.,vW.z+ed))*smoothstep(-15.5,-13.,vW.z);`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.96,mix(.42,.06,gFilm),gWet*.9);roughnessFactor=mix(roughnessFactor,.9,clamp(gFoam,0.,1.));')

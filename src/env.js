@@ -11,7 +11,7 @@ export const GLSL_SS = 'float ss(float a,float b,float x){float t=clamp((x-a)/(b
 // тень солнца или луны: карта рисуется вокруг героя, дальше её края тени нет
 export const GLSL_SHD = `uniform highp sampler2DShadow uSh;uniform mat4 uShM;uniform float uShK;float shd(vec3 p){if(uShK<.01)return 1.;vec3 q=(uShM*vec4(p,1.)).xyz;vec2 e=abs(q.xy-.5);float f=max(e.x,e.y);if(f>.499||q.z>1.)return 1.;q.z-=.0009;const float o=1.6/2048.;float s=texture(uSh,q)*.28+.18*(texture(uSh,q+vec3(o,o*.4,0.))+texture(uSh,q+vec3(-o*.4,o,0.))+texture(uSh,q+vec3(-o,-o*.4,0.))+texture(uSh,q+vec3(o*.4,-o,0.)));return mix(1.,s,.88*uShK*(1.-smoothstep(.36,.49,f)));}`;
 export const GLSL_SKY = /* glsl */`
-uniform vec3 uTop,uHor,uSunC,uSunD,uDeep,uMid; uniform float uNight,uStorm,uFlash,uFog,uUnder,uDk,uMist; uniform vec4 uFr; uniform sampler2D uDA,uDB;
+uniform vec3 uTop,uHor,uSunC,uSunD,uDeep,uMid; uniform float uNight,uStorm,uFlash,uFog,uUnder,uDk,uMist; uniform vec4 uFr,uLamp; uniform float uCav; uniform sampler2D uDA,uDB;
 vec3 toW(vec3 d){return vec3(uFr.x*d.x-uFr.y*d.z,d.y,uFr.y*d.x+uFr.x*d.z);}
 vec2 toW(vec2 p){return vec2(uFr.x*p.x-uFr.y*p.y+uFr.z,uFr.y*p.x+uFr.x*p.y+uFr.w);}
 vec3 skyCol(vec3 d){
@@ -23,7 +23,7 @@ vec3 ambi(float n){vec3 a=mix(uHor*.55+.12,uTop*.45+.22,n*.5+.5);float rd=clamp(
 vec3 sky(vec3 d){d.y=max(d.y,.004);vec4 c=dome(normalize(d));return skyCol(d)*c.a+c.rgb;}
 vec3 abyss(vec3 d){float y=d.y*.5+.5,k=exp(min(cameraPosition.y,0.)*.028);return mix(uDeep*.42,mix(mix(uDeep,uMid,.52)*.94,uMid*1.25,ss(.5,1.,y)),ss(.12,.52,y))*(.35+.65*k);}
 vec3 haze(vec3 c,vec3 E,float dist){ // E: от точки к камере
-  if(uUnder>.5){float py=cameraPosition.y-E.y*dist,cy=min(cameraPosition.y-1.2,-.3),dw=py>1.2?dist*clamp(cy/min(cy-py+1.2,-.01),0.,1.):dist;return c*exp(-dw*vec3(.027,.013,.010))+abyss(-E)*(1.-exp(-dw*.023));}
+  if(uUnder>.5){float py=cameraPosition.y-E.y*dist,cy=min(cameraPosition.y-1.2,-.3),dw=py>1.2?dist*clamp(cy/min(cy-py+1.2,-.01),0.,1.):dist;if(uLamp.w>.01){vec3 lq=cameraPosition-E*dist-uLamp.xyz;vec3 lc=clamp(c,0.,1.);c+=lc*(1.-lc)*uLamp.w*vec3(2.5,2.1,1.5)*exp(-dot(lq,lq)*.020);}c*=1.-.62*uCav*exp(-dist*.055);return c*exp(-dw*vec3(.021,.011,.010))+abyss(-E)*(1.-exp(-dw*.023))*(1.-.5*uCav);}
   float y0=max(cameraPosition.y,0.)/9.,y1=max(cameraPosition.y-E.y*dist,0.)/9.,dy=y1-y0,m9=abs(dy)<.01?exp(-y0):(exp(-y0)-exp(-y1))/dy; // дымка лежит у самой воды и тает к девяти метрам
   return mix(c,skyCol(normalize(vec3(-E.x,.02,-E.z))),1.-exp(-pow(dist*uFog,1.35)-min(dist,900.)*uMist*m9));
 }`;
@@ -35,7 +35,7 @@ vec3 comet1(vec3 w,vec3 C,vec3 T,float k,float L){ vec3 B=cross(C,T); float z=do
 vec3 meteor(vec3 w,float T,float s){ float a=uT/T+s,i=floor(a),f=fract(a)*T; vec3 h=fract(sin(vec3(i*12.98+s*7.,i*78.23+s,i*37.7+s*3.))*43758.5453); if(f>1.1)return vec3(0.); vec3 C=normalize(vec3(h.x*2.-1.,.35+.5*h.y,-.35-h.z)),D=normalize(cross(C,normalize(vec3(h.y-.5,1.,h.x-.5)))*(h.z>.5?1.:-1.)-C*.02-vec3(0.,.55,0.)); D=normalize(D-C*dot(C,D)); float p=dot(w-C,D)-f*.75+.3,q=length((w-C)-D*dot(w-C,D)); return vec3(.95,.97,1.)*exp(-q*q*160000.)*ss(-.26,0.,p)*step(p,0.)*ss(0.,.12,f)*ss(1.1,.6,f)*2.6; }
 vec3 comets(vec3 w){ return comet1(w,normalize(vec3(-.42,.36,-.83)),normalize(vec3(.62,.62,-.045)),1.55,.72)+comet1(w,normalize(vec3(.70,.55,.46)),normalize(vec3(-.55,.62,.10)),.8,.34)*.8+meteor(w,6.5,.13)+meteor(w,9.7,.62); }`;
 export const GLSL_CAUS = /* glsl */`
-float caus(vec2 p,float t){float a=texture2D(uN,p*.052+t*vec2(.0125,.008)).g,b=texture2D(uN,p*.067-t*vec2(.009,.0135)).g;return pow(min(a,b)*1.55,3.2)*(1.-uNight*.92);}`;
+float caus(vec2 p,float t){float a=texture2D(uN,p*.052+t*vec2(.0125,.008)).g,b=texture2D(uN,p*.067-t*vec2(.009,.0135)).g;float k=pow(min(a,b)*1.55,3.2);return (uUnder>.5?k:min(k,.9)*.45)*(1.-uNight*.92);}`;
 
 // час, верх, горизонт, солнце, глубина, толща воды, просвет гребня, пена, прямой свет, рассеянный
 const K = [
@@ -59,9 +59,9 @@ export const WEATHER = {
   storm: { name: 'Шторм', cov: 0.90, fog: 0.0019, chop: 2.0, gray: 0.85, rain: 1, wind: 1.6 },
 };
 
-export function createEnv(U) {
+export async function createEnv(U, br) {
   const S = 1024, TL = 8, HF = THREE.HalfFloatType, rts = [0, 1, 2].map(() => new THREE.WebGLRenderTarget(S, S, { type: HF, depthBuffer: false })), val = (v) => ({ value: v });
-  const u = { uV: val(cloudNoise()), uN: U.uN, uCov: val(0.4), uCt: val(0), uGray: val(0), uS: val(new THREE.Vector3(0, 1, 0)), uTop: U.uTop, uHor: U.uHor, uSunC: U.uSunC, uNight: U.uNight };
+  const u = { uV: val(await cloudNoise(br)), uN: U.uN, uCov: val(0.4), uCt: val(0), uGray: val(0), uS: val(new THREE.Vector3(0, 1, 0)), uTop: U.uTop, uHor: U.uHor, uSunC: U.uSunC, uNight: U.uNight };
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), sc = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vU;void main(){vU=uv;gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader: /* glsl */`precision highp sampler3D; varying vec2 vU; uniform sampler3D uV; uniform sampler2D uN; uniform float uCov,uCt,uGray,uNight; uniform vec3 uS,uTop,uHor,uSunC; ${GLSL_SS}
       float den(vec3 p,float fine){ float h=(p.y-1.05)/1.75; if(h<0.||h>1.)return 0.; vec3 q=p+vec3(uCt*.012,0.,uCt*.005);

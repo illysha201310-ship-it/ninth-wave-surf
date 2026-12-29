@@ -17471,6 +17471,9 @@ class WebGLRenderer {
 
 		// Buffer rendering
 
+		// 369: пока softCompile включён, предмет с несобранным шейдером пропускает кадр, а не останавливает игру. waiting: сколько пропустили
+		this.softCompile = false; this.waiting = 0;
+
 		this.renderBufferDirect = function ( camera, scene, geometry, material, object, group ) {
 
 			if ( scene === null ) scene = _emptyScene; // renderBufferDirect second parameter used to be fog (could be null)
@@ -17478,6 +17481,8 @@ class WebGLRenderer {
 			const frontFaceCW = ( object.isMesh && object.matrixWorld.determinantAffine() < 0 );
 
 			const program = setProgram( camera, scene, geometry, material, object );
+
+			if ( program === null ) return; // 369
 
 			state.setMaterial( material, frontFaceCW );
 
@@ -18851,6 +18856,8 @@ class WebGLRenderer {
 
 			}
 
+			if ( _this.softCompile === true && program.isReady() === false ) { _this.waiting ++; return null; } // 369
+
 			let refreshProgram = false;
 			let refreshMaterial = false;
 			let refreshLights = false;
@@ -19899,6 +19906,9 @@ class WebGLRenderer {
 		 *
 		 * @param {Texture} texture - The texture.
 		 */
+		// 369: отправить геометрию предмета в видеокарту заранее, не рисуя его
+		this.upload9 = function ( object ) { bindingStates.reset(); const g = objects.update( object ); if ( g.index ) attributes.update( g.index, _gl.ELEMENT_ARRAY_BUFFER ); };
+
 		this.initTexture = function ( texture ) {
 
 			if ( texture.isCubeTexture ) {

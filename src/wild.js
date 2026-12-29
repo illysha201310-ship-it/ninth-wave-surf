@@ -1,4 +1,4 @@
-// Вольное море: линии жемчуга, морские друзья, просьбы на трюки и редкий Девятый вал. Живёт внутри Race, поэтому езда и водная магия те же, что в гонке.
+// Вольное море: линии ракушек (bag.pearls: их счёт, имя старое ради сохранений; bag.gems: настоящие жемчужины), морские друзья, просьбы на трюки и редкий Девятый вал. Живёт внутри Race, поэтому езда и водная магия те же, что в гонке.
 // Бить здесь некого. Всё, что встречается, просит одного: ехать красивее. Линия жемчуга нарисована той дугой, которую приятно проехать:
 //   дуга: плавные виражи по стене    гребень: через верх на спину волны    полёт: жемчуг висит в воздухе за трамплином
 // Друзья: гиппокамп тянет за собой течение, мячик подбрасывает, осьминог просит показать трюк, золотой конёк играет в догонялки.
@@ -10,6 +10,7 @@ import { vOf, fOf } from './ride.js';
 import { CZ } from './arena.js';
 import { TRACKS } from './track.js';
 import { Path } from './path.js';
+import { SIZE } from './loot.js';
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (x, a, b) => Math.max(a, Math.min(b, x)), damp = (a, b, l, dt) => a + (b - a) * (1 - Math.exp(-l * dt)), R0 = Math.random, R1 = () => R0() * 2 - 1, UP = V3(0, 1, 0), Q = new THREE.Quaternion(), M4 = new THREE.Matrix4(), T1 = V3(), T2 = V3(), T3 = V3(), any = (L) => L[R0() * L.length | 0];
 
 export const KIN = {
@@ -58,27 +59,28 @@ export class Wild {
   load() { return (this.ld ||= (async () => { for (const f of new Set(Object.values(KIN).map((k) => k.file))) { const L = await model(f), m = Object.entries(L).filter(([n, o]) => o && o.isMesh && !/_far$/.test(n))[0][1], q = geo(m); q.computeBoundingBox(); const b = q.boundingBox, s = 2 / Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z); q.scale(s, s, s); this.geos[f] = q; } })()); }
   // ---------- начало и конец ----------
   begin(ev) {
-    const R = this.race, P = this.path; this.on = true; this.ev = ev; this.big = ev.wild === 'giant'; if (!this.bag || !ev.keep) { this.bag = { pearls: 0, xp: 0, kills: 0, lines: 0, tech: [], jobs: [], hurt: 0 }; this.dist = 0; this.time = 0; this.nextBig = 140; P.w.trips++; }
+    const R = this.race, P = this.path; this.on = true; this.ev = ev; this.big = ev.wild === 'giant'; if (!this.bag || !ev.keep) { this.bag = { pearls: 0, gems: 0, xp: 0, kills: 0, lines: 0, tech: [], jobs: [], hurt: 0 }; this.dist = 0; this.time = 0; this.nextBig = 140; P.w.trips++; }
     this.build(); for (const p of this.pals) p.out = true; R.foes = []; this.wait = 9; this.lineT = this.big ? 3 : 2; this.dash = null; this.dashN = 0; this.cd = 0; this.call = null; this.over = false; this.fh = false; this.shellT = 26; this.order = 0; this.row = 0; this.L = []; this.goal = 2300; this.tries = 3; this.won9 = false; this.said9 = false; this.load(); if (P.trust('tik') >= 1 || ev.keep) R.g.flow = 1; R.g.ui.wild?.open(this);
   }
-  end() { if (!this.on) return; this.on = false; for (const p of this.pals) { p.out = true; p.G.visible = false; } if (this.pm) this.pm.visible = false; this.g.ui.wild?.close(); }
+  end() { if (!this.on) return; this.on = false; for (const p of this.pals) { p.out = true; p.G.visible = false; } this.g.ui.wild?.close(); }
   build() {
-    if (this.pm) { this.pm.visible = true; return; } this.pals = [0, 1, 2].map(() => new Pal(this));
-    const m = (this.pm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.52, 20, 14), new THREE.MeshPhysicalMaterial({ color: 0xfff4ea, roughness: 0.16, clearcoat: 1, iridescence: 0.7, emissive: 0xffe2c4, emissiveIntensity: 0.75 }), MAX * 2)); m.frustumCulled = false; m.count = 0; this.g.scene.add(m);
+    if (this.pals.length) return; this.pals = [0, 1, 2].map(() => new Pal(this));
   }
   // ---------- рост ----------
   // дело на воде: дуга, полёт, гребень, труба, оборот, приём
   act(k, v = 1) {
     const R = this.race, g = this.g; if (!R.on || !R.go || R.over || R.kind === 'lesson') return; this.note(k, v);
-    if (k === 'arc') { this.arcs++; if (this.has('ar1')) g.r.V += g.base * 0.03; if (this.has('ar2') && this.arcs % 3 === 0) { g.addFlow(0.12); if (R.me.pow) R.me.pow.e += 0.12; } }
+    if (k === 'arc') { if (this.on) g.world.arc(); this.arcs++; if (this.has('ar1')) g.r.V += g.base * 0.03; if (this.has('ar2') && this.arcs % 3 === 0) { g.addFlow(0.12); if (R.me.pow) R.me.pow.e += 0.12; } }
     if (k === 'cross') { if (this.has('cr1')) R.boost(R.me, 0.1, 1.2); if (this.has('cr2')) g.addFlow(0.08); }
     if (k === 'tube' && this.has('tu1') && R.me.pow) R.me.pow.e += 0.1; if (k === 'out' && this.has('tu2')) R.boost(R.me, 0.2, 1.6);
     const q = this.on && this.pals.find((p) => !p.out && p.ask && p.ask.k === k); if (q && (q.ask.c += v) >= q.ask.n) { q.ask = null; g.trick('Осьминог в восторге', 500, { note: 'просьба' }); g.audio.cheer(); this.note('ask'); this.friend(q); }
   }
-  note(k, v = 1, set) { this.g.soul?.note(k, v); for (const n of this.path.note(k, v, set)) { const g = this.g; g.audio.flow(); g.kick = 1; if (n.type === 'tech') { this.bag?.tech.push(n.t); if (this.on) g.ui.wild?.news('ВОДА НАУЧИЛА', n.t.name, n.t.txt); else g.ui.toast(`Вода научила: ${n.t.name}. ${n.t.txt}`); } else { if (this.on) { this.bag.jobs.push(n); this.bag.pearls += n.j.pay; } else this.save.stars += n.j.pay; const s = `+${n.j.pay} жемчужин` + (n.gift ? `. Дар: ${n.gift}` : ''); if (this.on) g.ui.wild?.news('ПРОСЬБА ВЫПОЛНЕНА', n.j.txt, s); else g.ui.toast(`${n.j.txt}: сделано. ${s}`); } } }
+  note(k, v = 1, set) { this.g.soul?.note(k, v); for (const n of this.path.note(k, v, set)) { const g = this.g; g.audio.flow(); g.kick = 1; if (n.type === 'tech') { this.bag?.tech.push(n.t); if (this.on) g.ui.wild?.news('ВОДА НАУЧИЛА', n.t.name, n.t.txt); else g.ui.toast(`Вода научила: ${n.t.name}. ${n.t.txt}`); } else { if (this.on) { this.bag.jobs.push(n); this.bag.pearls += n.j.pay; } else this.save.stars += n.j.pay; const s = `+${n.j.pay} ракушек` + (n.gift ? `. Дар: ${n.gift}` : ''); if (this.on) g.ui.wild?.news('ПРОСЬБА ВЫПОЛНЕНА', n.j.txt, s); else g.ui.toast(`${n.j.txt}: сделано. ${s}`); } } }
   xp(n) { this.bag.xp += n; const l = this.path.gain(n); if (l) { this.g.ui.wild?.news('УРОВЕНЬ ' + l, 'Море узнаёт тебя', 'линии дальше от берега длиннее и богаче'); this.g.audio.cheer(); } }
   pay(n, P) { this.bag.pearls += n; this.g.ui.wild?.gain(P, n); }
-  friend(q, stay) { const g = this.g, K = q.K, n = Math.round(K.pay * (K.still && this.path.trust('ray') >= 1 ? 1.6 : 1) * (1 + 0.15 * this.depth)); this.pay(n, q.pos); this.xp(K.xp); g.audio.star(5); g.addFlow(0.12); g.kick = Math.max(g.kick || 0, 0.4); this.bag.kills++; this.note(q.kind === 'conch' ? 'conch' : K.still ? 'shell' : 'pal'); q.leave(); void stay; }
+  // жемчужина: только за красоту (чистая линия, открытая раковина). Падение её не отнимает
+  gem(P) { const g = this.g; this.bag.gems++; g.loot.pick('pearl', P); g.addFlow(0.2); g.ui.wild?.gain(P, 1, 'pearl'); g.audio.star(12); }
+  friend(q, stay) { const g = this.g, K = q.K, n = Math.round(K.pay * (K.still && this.path.trust('ray') >= 1 ? 1.6 : 1) * (1 + 0.15 * this.depth)); this.pay(n, q.pos); this.xp(K.xp); g.audio.star(5); g.addFlow(0.12); g.kick = Math.max(g.kick || 0, 0.4); this.bag.kills++; this.note(q.kind === 'conch' ? 'conch' : K.still ? 'shell' : 'pal'); if (K.still) this.gem(q.pos); q.leave(); void stay; }
   // ---------- рывок: Shift ----------
   pre(dt, inp) {
     const g = this.g, r = g.r; this.cd = Math.max(0, this.cd - dt); if (this.cd <= 0) { const m = this.has('d2') ? 2 : 1; if (this.dashN < m) { this.dashN++; this.cd = this.dashN < m ? this.dashCd : 0; } } if (this.dash && (this.dash.t += dt) > 0.6) this.dash = null;
@@ -89,7 +91,7 @@ export class Wild {
   // V: на берег или на зов Девятого вала
   press() { if (!this.on || this.over) return false; if (this.call) { this.go('giant'); return true; } this.ashore(true); return true; }
   go(kind) { if (this.over) return; this.over = true; this.left = { kind, t: 0.9 }; this.g.ui.wild?.fade(1); this.g.audio.horn(); }
-  ashore(ok) { if (this.over) return; const B = this.bag, g = this.g; B.dist = Math.round(this.dist + this.race.me.x); this.note('dist', B.dist, true); B.ok = ok; if (ok) this.note('bag', B.pearls, true); else { g.ui.announce('МОРЕ ВЫНЕСЛО НА БЕРЕГ'); this.race.emit('sea', { k: 'wash' }); } this.over = true; this.left = { kind: 'home', t: ok ? 0.9 : 2.2 }; g.ui.wild?.fade(ok ? 1 : 2.2); }
+  ashore(ok) { if (this.over) return; const B = this.bag, g = this.g; if (g.scn.env.night > 0.4 && this.time > 12 && g.ws) g.ws.moon = 1; /* ночной выход помнит история острова */ B.dist = Math.round(this.dist + this.race.me.x); this.note('dist', B.dist, true); B.ok = ok; if (ok) this.note('bag', B.pearls, true); else { g.ui.announce('МОРЕ ВЫНЕСЛО НА БЕРЕГ'); this.race.emit('sea', { k: 'wash' }); } this.over = true; this.left = { kind: 'home', t: ok ? 0.9 : 2.2 }; g.ui.wild?.fade(ok ? 1 : 2.2); }
   // ---------- режиссёр ----------
   spawn(kind, o) { const q = this.pals.find((m) => m.out); return q && q.born(kind, o) ? q : null; }
   meet() { // по одному другу за раз: сначала по порядку знакомим со всеми, потом кто приплывёт
@@ -100,21 +102,22 @@ export class Wild {
   lay() {
     const me = this.race.me, w = me.w; if (!w) return; const ty = this.big ? any(['arc', 'arc', 'crest']) : LINES[this.row++ % LINES.length], n = Math.min(MAX, (ty === 'arc' ? 16 : 13) + (this.depth | 0)), x0 = me.x + 85, P = [], ph = R0() < 0.5 ? 0 : Math.PI;
     for (let i = 0; i < n; i++) { const k = i / (n - 1); let v, h = 1; if (ty === 'arc') v = vOf(0.48 + 0.3 * Math.sin(ph + k * Math.PI * 3)); else if (ty === 'crest') v = k < 0.55 ? vOf(0.35 + 0.62 * k / 0.55) : VL + (1 - VL) * 0.62 * (k - 0.55) / 0.45; else { v = vOf(0.4 + 0.5 * Math.min(1, k * 2.2)); h = 1 + 5.5 * Math.sin(Math.PI * clamp((k - 0.4) / 0.6, 0, 1)); } P.push({ x: x0 + i * STEP, v, h, on: true }); }
+    if (this.lineN = (this.lineN || 0) + 1, this.lineN % 3 === 2) P[ty === 'arc' ? n * 0.5 | 0 : n - 3].k = 'conch'; // редкая большая раковина в самом красивом месте линии
     this.L.push({ w, ty, P, n, got: 0 }); if (this.L.length > 2) this.L.shift(); this.lineT = 12 + 5 * R0();
   }
   pearls(dt) {
-    const g = this.g, m = this.pm, r = g.r; let c = 0; for (const L of this.L) for (const p of L.P) { if (!p.on) continue; if (p.x < r.pos.x - 14) { p.on = false; continue; } const F = frame(L.w, p.x, p.v, this.F9 ||= newFrame()); T1.copy(F.P).addScaledVector(F.N, 0.9); T1.y += p.h - 1 + 0.12 * Math.sin(g.t * 3 + p.x); if (g.r.state !== 'under' && T1.distanceTo(r.pos) < 3.1) { p.on = false; L.got++; this.bag.pearls++; g.audio.tone(520 * 2 ** (Math.min(L.got, 20) / 12), 0.16, 0.1, 'sine'); g.addFlow(0.008); for (let i = 0; i < 6; i++) g.scn.spray(T1.x, T1.y, T1.z, r.V * 0.8 + R1() * 3, 2 + R0() * 3, CZ + R1() * 3, 0.06, 0.6, null, 1, 5, 0); continue; } if (c < MAX * 2) m.setMatrixAt(c++, M4.makeTranslation(T1.x, T1.y, T1.z)); }
-    m.count = c; m.instanceMatrix.needsUpdate = true; for (const L of [...this.L]) if (!L.P.some((p) => p.on)) { this.L.splice(this.L.indexOf(L), 1); if (L.got >= L.n * 0.8) { this.bag.lines++; this.note('line'); this.pay(6 + (this.depth | 0) * 2, r.pos); this.xp(10); g.trick('Чистая линия', 380, { note: `${L.got} из ${L.n}` }); g.audio.cheer(); } } void dt;
+    const g = this.g, r = g.r, qy = (this.q9 ||= new THREE.Quaternion()), eu = (this.e9 ||= new THREE.Euler()); for (const L of this.L) for (const p of L.P) { if (!p.on) continue; if (p.x < r.pos.x - 14) { p.on = false; continue; } const F = frame(L.w, p.x, p.v, this.F9 ||= newFrame()); T1.copy(F.P).addScaledVector(F.N, 0.9); T1.y += p.h - 1 + 0.12 * Math.sin(g.t * 3 + p.x); if (g.r.state !== 'under' && T1.distanceTo(r.pos) < 3.1) { p.on = false; L.got++; if (p.k) { this.pay(12, T1); g.audio.star(9); g.loot.pick('conch', T1); } else { this.bag.pearls++; g.loot.pick('shell', T1, L.got); } g.audio.tone(520 * 2 ** (Math.min(L.got, 20) / 12), 0.16, 0.1, 'sine'); g.addFlow(0.008); for (let i = 0; i < 3; i++) g.scn.spray(T1.x, T1.y, T1.z, r.V * 0.8 + R1() * 3, 2 + R0() * 3, CZ + R1() * 3, 0.06, 0.5, null, 1, 5, 0); continue; } qy.setFromEuler(eu.set(0.25 * Math.sin(g.t * 2 + p.x), g.t * (p.k ? 1.3 : 2.2) + p.x * 0.4, 0.15)); g.loot.put(p.k || 'shell', T1, qy, SIZE[p.k || 'shell'] * (p.k ? 1.15 : 1), p.k ? undefined : g.loot.tint(p.x)); }
+    for (const L of [...this.L]) if (!L.P.some((p) => p.on)) { this.L.splice(this.L.indexOf(L), 1); if (L.got >= L.n * 0.8) { this.bag.lines++; this.note('line'); this.pay(6 + (this.depth | 0) * 2, r.pos); this.gem(r.pos); this.xp(10); g.trick('Чистая линия', 380, { note: `${L.got} из ${L.n}` }); g.audio.cheer(); } } void dt;
   }
   // что герой сделал на воде: считаем в любом заезде
   watch(dt) {
-    const g = this.g, R = this.race, r = g.r, n = R.nav.n; if (r.state === 'air') { this.airT = (this.airT || 0) + dt; } else { if (r.state === 'water' && this.airT > 0.8) { this.act('air'); if (this.airT > 2) this.act('big'); } this.airT = 0; }
+    const g = this.g, R = this.race, r = g.r, n = R.nav.n; if (r.state === 'air') { this.airT = (this.airT || 0) + dt; } else { if (r.state === 'water' && this.airT > 0.8) { this.act('air'); if (this.airT > 2) this.act('big'); if (this.airT > 1.2) { if (this.on) this.pay(2, r.pos); else g.stars += 2; g.loot.leap(); } } this.airT = 0; }
     const hi = r.state === 'water' && r.v > VL + 0.02; if (hi && !this.hi9) this.act('cross'); this.hi9 = hi || (this.hi9 && r.v > VL - 0.06); void n;
     if (g.inTube) { this.tb = (this.tb || 0) + dt; this.tbs = (this.tbs || 0) + dt; if (this.tb >= 1) { this.tb -= 1; this.act('tube'); } } else { if (this.tbs > 1) this.act('out'); this.tbs = 0; }
   }
   step(dt) {
     const g = this.g, R = this.race; if (R.go && !R.over) this.watch(dt); if (!this.on) return; const me = R.me; if (this.left) { if ((this.left.t -= dt) <= 0) { const l = this.left; this.left = null; this.dist += me.x; setTimeout(() => g.ui.wildGo(l.kind)); /* после шага: смена экрана внутри шага роняла кадр */ } return; } if (!R.go || this.over) return; this.time += dt; for (const p of this.pals) p.step(dt); this.pearls(dt);
-    if (r9(g) === 'under') { if (!this.fell) { this.fell = true; this.bag.hurt++; const keep = this.path.trust('oma') >= 1 && this.bag.hurt === 1, k = this.path.trust('ray') >= 2 ? 0.08 : 0.15, n = keep ? 0 : Math.floor(this.bag.pearls * k); this.bag.pearls -= n; if (n) g.ui.toast(`Море забрало ${n} жемчужин`); else if (keep) g.ui.toast('Море простило первое падение'); if (this.big && --this.tries <= 0) return this.ashore(false); } } else this.fell = false;
+    if (r9(g) === 'under') { if (!this.fell) { this.fell = true; this.bag.hurt++; const keep = this.path.trust('oma') >= 1 && this.bag.hurt === 1, k = this.path.trust('ray') >= 2 ? 0.08 : 0.15, n = keep ? 0 : Math.floor(this.bag.pearls * k); this.bag.pearls -= n; if (n) g.ui.toast(`Море забрало ${n} ракушек`); else if (keep) g.ui.toast('Море простило первое падение'); if (this.big && --this.tries <= 0) return this.ashore(false); } } else this.fell = false;
     if (g.bend.teach && g.bend.teach.on) return; if ((this.lineT -= dt) < 0) this.lay();
     if (this.big) this.giant(); else {
       if (!this.call && (this.wait -= dt) < 0) this.meet(); if ((this.shellT -= dt) < 0) { this.shellT = 26 + 16 * R0(); this.spawn('shell', { dx: 240, f: 0.25 + 0.5 * R0() }); }
@@ -133,7 +136,7 @@ const r9 = (g) => g.r.state;
 
 // трассы свободного моря: волны спокойные и разные, гигант живёт только в событии
 const mix = (L, n, s) => Array.from({ length: n }, (_, i) => L[(i * 5 + s) % L.length]);
-TRACKS.sea = { name: 'Свободное море', theme: 'world', H: 7.5, tall: 2, even: 1, v: 20, len: 8600, floor: 0.34, sad: 60, lanes: { l: mix(['wall', 'giant', 'roll', 'comb', 'twin', 'ripple'], 22, 1), m: ['start', ...mix(['roll', 'wall', 'ripple', 'twin', 'giant', 'comb'], 21, 2), 'end'], r: mix(['ripple', 'roll', 'wall', 'twin'], 22, 3), r2: mix(['ripple', 'roll', 'ripple', 'wall'], 22, 1) }, turns: [[-60, 700, 1300], [80, 2600, 3300], [-70, 5200, 6000]], sky: { h: 9.5, span: 11, from: 'clear', to: 'clouds' } };
+TRACKS.sea = { name: 'Свободное море', theme: 'world', H: 7.5, tall: 3, even: 1, v: 22, len: 8600, floor: 0.34, sad: 60, lanes: { l: mix(['wall', 'giant', 'roll', 'comb', 'twin', 'ripple'], 22, 1), m: ['start', ...mix(['roll', 'wall', 'ripple', 'twin', 'giant', 'comb'], 21, 2), 'end'], r: mix(['ripple', 'roll', 'wall', 'twin'], 22, 3), r2: mix(['ripple', 'roll', 'ripple', 'wall'], 22, 1) }, turns: [[-60, 700, 1300], [80, 2600, 3300], [-70, 5200, 6000]], sky: { h: 9.5, span: 11, from: 'clear', to: 'clouds' } };
 TRACKS.giant = { top: 'm', name: 'Девятый вал', theme: 'ninth', H: 12.5, v: 22, len: 5200, lanes: { l: mix(['giant', 'wall', 'comb'], 12, 0), m: ['start', ...mix(['giant', 'wall', 'comb', 'giant'], 11, 1), 'end'], r: mix(['roll', 'wall', 'ripple'], 12, 1), r2: mix(['ripple', 'roll'], 12, 0) }, turns: [[-46, 500, 1000], [60, 2300, 2900]], sky: { h: 16.8, span: 3, from: 'clouds', to: 'storm' } };
 export const seaEv = (o = {}) => ({ id: 'sea', kind: 'free', wild: 'sea', name: 'Свободное море', track: 'sea', foes: [], el: 'water', count: 1.2, seed: 1 + (Math.random() * 9999 | 0), ...o });
 export const giantEv = (o = {}) => ({ ...seaEv(), wild: 'giant', name: 'Девятый вал', track: 'giant', keep: true, ...o });
